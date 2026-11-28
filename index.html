@@ -221,7 +221,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-28c'; let _vChk=0;
+const APP_V='2026-11-28e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -233,6 +233,7 @@ $('#bg').onclick = e => { if (e.target.id==='bg') closeSheet(); };
 function errMsg(e){const m=((e&&e.message)||'').replace(/(^|\D)([01]) place\(s\) réservée\(s\)/g,'$1$2 place réservée').replace(/(\d+) place\(s\) réservée\(s\)/g,'$1 places réservées').replace(/(^|\D)([01]) place\(s\)/g,'$1$2 place').replace(/(\d+) place\(s\)/g,'$1 places');
  if(m.includes('places_ok'))return 'Plus assez de places sur ce trajet';
  if(m.includes('women_only_passenger'))return 'Ce trajet est réservé aux femmes';
+ if(m.includes('alerte_invalide'))return 'Indique un départ et une arrivée différents';
  if(m.includes('sex_locked'))return 'Ce choix est définitif : écris à contact@covoit-andelys.fr pour le modifier';
  if(m.includes('women_only_driver'))return 'Pour proposer un trajet réservé aux femmes, indique « Je suis : une femme » dans ton profil';
  if(m.includes('déjà une demande'))return 'Tu as déjà une demande sur ce trajet';
@@ -1183,10 +1184,10 @@ async function fbSave(){ const b=await fbBlob(), u=URL.createObjectURL(b), a=doc
 const WK_CITIES=['Toutes','Les Andelys','Vernon','Gaillon','Louviers','Évreux'];
 const WK={k:'trips',city:'Toutes'};
 const wkIn=(r,c)=>c==='Toutes'||[r.de,r.vers].some(v=>(v||'').toLowerCase().includes(c.toLowerCase()));
-async function wkData(){ const [UT,{data}]=await Promise.all([upTrips(),sb.rpc('admin_demand')]); const end=Date.now()+7*864e5, DN=['dim','lun','mar','mer','jeu','ven','sam'];
-  const g={}; UT.filter(t=>new Date(t.depart_at)<end&&t.seats-t.booked>0).forEach(t=>{ const d=new Date(t.depart_at), k=[t.from_place,t.to_place,hm(d),t.price].join('|');
+async function wkData(){ const [UT,{data}]=await Promise.all([upTrips(),sb.rpc('admin_demand')]); const st=new Date(); st.setHours(0,0,0,0); st.setDate(st.getDate()+1); const start=+st, end=start+7*864e5, DN=['dim','lun','mar','mer','jeu','ven','sam'];
+  const g={}; UT.filter(t=>{ const x=+new Date(t.depart_at); return x>=start&&x<end&&t.seats-t.booked>0; }).forEach(t=>{ const d=new Date(t.depart_at), k=[t.from_place,t.to_place,hm(d),t.price].join('|');
     (g[k]=g[k]||{de:t.from_place,vers:t.to_place,h:hm(d),prix:t.price,first:+d,days:[]}).days.push(d); });
-  const trips=Object.values(g).sort((a,b)=>a.first-b.first).map(r=>({...r,sub:(r.days.length>1?r.days.map(d=>DN[d.getDay()]).join(', '):dateTxt(r.days[0]))+' à '+r.h.replace(':','h')+' · '+eur(r.prix)}));
+  const trips=Object.values(g).sort((a,b)=>a.first-b.first).map(r=>({...r,sub:(new Set(r.days.map(d=>d.getDay())).size===7?'tous les jours':r.days.length>1?[...new Set(r.days.map(d=>DN[d.getDay()]))].join(', '):dateTxt(r.days[0]))+' à '+r.h.replace(':','h')+' · '+eur(r.prix)}));
   const dm={}; ((data||{}).alertes||[]).filter(a=>a.de&&a.vers&&!alertMatches(a,UT,a.uid).length).forEach(a=>{ const k=[a.de,a.vers,a.creneau||'tous'].join('|');
     (dm[k]=dm[k]||{de:a.de,vers:a.vers,c:a.creneau||'tous',u:new Set()}).u.add(a.uid); });
   const needs=Object.values(dm).map(r=>({de:r.de,vers:r.vers,n:r.u.size,sub:(SLOT_FB[r.c]||'n\'importe quand')+' · '+r.u.size+' personne'+(r.u.size>1?'s':'')})).sort((a,b)=>b.n-a.n);
@@ -1206,8 +1207,10 @@ function fbDrawList(k,rows,city){ const S=1080, cv=document.createElement('canva
   return cv; }
 async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h2>📅 Posts de la semaine</h2><div class="hint">Chargement…</div>');
   const D=await wkData(), T=WK.k==='trips', rows=(T?D.trips:D.needs).filter(r=>wkIn(r,WK.city));
-  const tabs=`<div class="chips"><button class="chip ${T?'on':''}" onclick="weekPosts('trips')">🚗 Trajets</button><button class="chip ${T?'':'on'}" onclick="weekPosts('needs')">🙋 Demandes</button></div>
-    <div class="chips" style="margin-top:6px">${WK_CITIES.map(c=>`<button class="chip ${c===WK.city?'on':''}" onclick="weekPosts(null,'${jsq(c)}')">${esc(c)}</button>`).join('')}</div>`;
+  const all=T?D.trips:D.needs, cc={}; all.forEach(r=>new Set([r.de,r.vers].map(v=>(v||'').replace(/\s*[–-]\s*Gare.*$/i,'').replace(/\s*\(\d+\)$/,'')).filter(Boolean)).forEach(c=>cc[c]=(cc[c]||0)+1));
+  const cities=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,8); if(WK.city!=='Toutes'&&!cc[WK.city]) cities.push([WK.city,0]);
+  const tabs=`<div class="chips"><button class="chip ${T?'on':''}" onclick="weekPosts('trips','Toutes')">🚗 Trajets</button><button class="chip ${T?'':'on'}" onclick="weekPosts('needs','Toutes')">🙋 Demandes</button></div>
+    <div class="chips" style="margin-top:6px"><button class="chip ${WK.city==='Toutes'?'on':''}" onclick="weekPosts(null,'Toutes')">Toutes (${all.length})</button>${cities.map(([c,n])=>`<button class="chip ${c===WK.city?'on':''}" onclick="weekPosts(null,'${jsq(c)}')">${esc(c)} (${n})</button>`).join('')}</div>`;
   if(rows.length<2) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">${rows.length?'Une seule':'Aucune'} ${T?'ligne de trajet':'demande sans trajet'} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine : pas assez pour une image. ${rows.length===1?'Utilise plutôt le post d\'un seul '+(T?'trajet (📋 Fiche)':'trajet demandé (onglet Demandes)')+'.':''}</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
   const R=rows.slice(0,T?6:5), cv=fbDrawList(WK.k,R,WK.city), cityTxt=WK.city!=='Toutes'?(T?` autour de ${WK.city}`:` autour de ${WK.city}`):'';
   const t=T?`🚗 Les covoiturages de la semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a')}`).join('\n\n')}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #LesAndelys #Eure`
@@ -1264,7 +1267,7 @@ async function loadDemand2(){ const el=$('#adem'); if(!el) return; const [{data,
   el.innerHTML=
     box('📊 Trajets les plus recherchés', top.length, top.length?top.map(x=>`<div class="meta"><span>${esc(x.de)} → ${esc(x.vers)}<br><b>${x.n} alerte${x.n>1?'s':''}</b></span><button class="btn small sec" onclick="fbPost('${jsq(x.de==='Partout'?'':x.de)}','${jsq(x.vers==='Partout'?'':x.vers)}','tous',${x.n})">📣 Post FB</button></div>`).join('')+'<div class="hint">💡 Partage ces trajets aux conducteurs (annonce 📢 ou e-mail) : ce sont des passagers qui attendent.</div>':'<div class="hint">Aucune alerte pour l\'instant.</div>')
    +box('🔎 Recherches récentes', rs.filter(x=>!x.resultats).length+' sans résultat', rsHtml+'<div class="hint">Les recherches « aucun trajet trouvé » sont des passagers qui attendent un conducteur : publie au bon moment, la veille ou le matin même.</div>')
-   +box('🔔 Alertes des membres', al.length, al.length?al.map(x=>`<div class="meta" style="display:block">${who(x.prenom,x.uid)} <small style="color:var(--m)">${esc(x.email||'')}</small><br>${esc(x.de||'Partout')} → ${esc(x.vers||'Partout')}${!x.de||!x.vers?' <span class="tag" style="background:#fef3c7;color:#92400e">⚠️ alerte trop large</span>':''}<br>📅 ${esc(whenText(x.jour,x.jours,x.heure,x.creneau)||'n\'importe quand')}<br><small style="color:var(--m)">créée le ${dd(x.le)}${x.derniere?` · dernier trajet trouvé le ${dd(x.derniere)}`:' · aucun trajet trouvé pour l\'instant'}</small>${matchHtml(alertMatches(x,UT,x.uid))}<br>${(m=>m.length&&x.email?`<button class="btn small" style="margin-top:4px" onclick="relance(['${jsq(x.email)}'],['${x.uid}'],'${jsq(x.prenom||'')}',${esc(JSON.stringify(m.slice(0,3).map(t=>t.id)))})">✉️ Relancer ${esc(x.prenom||'')}</button>`:'')(alertMatches(x,UT,x.uid))}${alertMatches(x,UT,x.uid).length?'':`<button class="btn small sec" style="margin-top:4px" onclick="fbPost('${jsq(x.de||'')}','${jsq(x.vers||'')}','${x.creneau}',1,'${jsq(whenText(x.jour,x.jours,x.heure,x.creneau))}')">📣 Préparer un post Facebook</button>`}</div>`).join(''):'<div class="hint">Aucune alerte.</div>')
+   +box('🔔 Alertes des membres', al.length, al.length?al.map(x=>`<div class="meta" style="display:block">${who(x.prenom,x.uid)} <small style="color:var(--m)">${esc(x.email||'')}</small><br>${esc(x.de||'Partout')} → ${esc(x.vers||'Partout')}${!x.de||!x.vers?' <span class="tag" style="background:#fef3c7;color:#92400e">⚠️ alerte trop large</span>':''}<br>📅 ${esc(whenText(x.jour,x.jours,x.heure,x.creneau)||'n\'importe quand')}<br><small style="color:var(--m)">créée le ${dd(x.le)}${x.derniere?` · dernier trajet trouvé le ${dd(x.derniere)}`:' · aucun trajet trouvé pour l\'instant'}</small>${matchHtml(alertMatches(x,UT,x.uid))}<br>${(m=>m.length&&x.email?`<button class="btn small" style="margin-top:4px" onclick="relance(['${jsq(x.email)}'],['${x.uid}'],'${jsq(x.prenom||'')}',${esc(JSON.stringify(m.slice(0,3).map(t=>t.id)))})">✉️ Relancer ${esc(x.prenom||'')}</button>`:'')(alertMatches(x,UT,x.uid))}${alertMatches(x,UT,x.uid).length?'':`<button class="btn small sec" style="margin-top:4px" onclick="fbPost('${jsq(x.de||'')}','${jsq(x.vers||'')}','${x.creneau}',1,'${jsq(whenText(x.jour,x.jours,x.heure,x.creneau))}')">📣 Préparer un post Facebook</button>`}${x.id?` <button class="btn small sec" style="margin-top:4px" onclick='editAlert(${esc(JSON.stringify({id:x.id,de:x.de,vers:x.vers,creneau:x.creneau,jour:x.jour,jours:x.jours,heure:x.heure,adm:1,uid:x.uid,name:x.prenom}))})'>✏️ Corriger</button>`:''}</div>`).join(''):'<div class="hint">Aucune alerte.</div>')
    +box('⏳ Demandes en attente du conducteur', at.length, at.length?at.map(x=>`<div class="meta" style="display:block">${who(x.passager,x.puid)} → conducteur ${who(x.conducteur,x.duid)}<br>${esc(x.de)} → ${esc(x.vers)} · ${dt(x.depart)} · ${nPl(x.places)}<br><small style="color:var(--m)">demandée le ${dt(x.le)}</small></div>`).join('')+'<div class="hint">💡 Une demande qui traîne ? Relance le conducteur par e-mail.</div>':'<div class="hint">Aucune demande en attente.</div>')
    +box('✅ Réservations à venir', av.length, av.length?av.map(x=>`<div class="meta" style="display:block">${who(x.passager,x.puid)} avec ${who(x.conducteur,x.duid)}<br>${esc(x.de)} → ${esc(x.vers)} · ${dt(x.depart)} · ${nPl(x.places)}<br><small style="color:var(--m)">${x.paye?'💳 payé':x.moyen==='cash'?'💶 espèces prévues':x.moyen==='paypal'?'🅿️ PayPal prévu':x.moyen==='card'?'💳 carte prévue':'paiement non choisi'}</small></div>`).join(''):'<div class="hint">Aucune réservation à venir.</div>'); }
 function selFiltered(){ const rows=openAdmin._rows?openAdmin._rows():[]; rows.forEach(u=>{ if(u.email && !u.blocked) mailSel.add(u.email); });
@@ -1378,19 +1381,27 @@ function whenText(jour, jours, heure, creneau){ const parts=[];
   else if(creneau&&creneau!=='tous') parts.push({matin:'le matin',midi:'en journée',soir:'le soir'}[creneau]||'');
   return parts.filter(Boolean).join(' · '); }
 const SLOTS={tous:'À toute heure',matin:'Le matin (5h-10h)',midi:'En journée (10h-14h)',soir:'Le soir (14h-22h)'};
+// Modifier une alerte : ed = {id, de, vers, creneau, jour, jours, heure, adm, uid, name}
+let ALED=null;
+function editAlert(ed){ ALED=ed; openAlert(); }
 function openAlert(){
   if(!user){ setNext({type:'alert'}); toast('Crée ton compte : ton alerte s\'ouvrira juste après'); return go('profile'); }
-  sheet(`<h2>🔔 Alerte trajet</h2><div class="hint">Tu reçois une notification et un e-mail dès qu'un trajet correspondant est publié.</div>
-    <label>Départ</label>${placeInput('alf',filter.from||'Les Andelys','Ex : Les Andelys')}
-    <label>Arrivée</label>${placeInput('alt',filter.to||'','Où veux-tu aller ?')}
+  const E=ALED; ALED=null; window._aled=E;
+  sheet(`<h2>🔔 ${E?(E.adm?'Corriger l\'alerte de '+esc(E.name||'ce membre'):'Modifier mon alerte'):'Alerte trajet'}</h2><div class="hint">${E?.adm?'Le membre sera prévenu de la correction par e-mail et notification.':'Tu reçois une notification et un e-mail dès qu\'un trajet correspondant est publié.'}</div>
+    <label>Départ</label>${placeInput('alf',E?E.de||'':(filter.from||'Les Andelys'),'Ex : Les Andelys')}
+    ${E?`<button class="link" type="button" style="font-size:14px;margin:4px 0" onclick="const a=$('#alf').value;$('#alf').value=$('#alt').value;$('#alt').value=a">⇄ Inverser le sens</button>`:''}
+    <label>Arrivée</label>${placeInput('alt',E?E.vers||'':(filter.to||''),'Où veux-tu aller ?')}
     <label>Quel jour ?</label><select id="alj" onchange="$('#alja').style.display=this.value==='date'?'block':'none';$('#aljb').style.display=this.value==='days'?'flex':'none'">
       <option value="all">N'importe quel jour</option><option value="date">Une date précise</option><option value="days">Certains jours de la semaine</option></select>
     <input type="date" id="alja" style="display:none;margin-top:6px" value="${filter.date||''}" min="${today()}">
     <div class="chips" id="aljb" style="display:none">${DAYS.map((d,i)=>`<button type="button" class="chip" data-d="${i+1}" onclick="this.classList.toggle('on')">${d}</button>`).join('')}</div>
     <div class="row"><div><label>Horaire</label><select id="als">${Object.entries(SLOTS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
       <div><label>Heure (facultatif)</label><input type="time" id="alh"></div></div>
-    <button class="btn" onclick="saveAlert(this)">Créer l'alerte</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`);
+    <button class="btn" onclick="saveAlert(this)">${E?'Enregistrer':'Créer l\'alerte'}</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`);
   wirePlace('alf'); wirePlace('alt');
+  if(E){ const jd=E.jour?String(E.jour).slice(0,10):'', js=E.jours||[]; $('#alj').value=jd?'date':js.length?'days':'all'; $('#alj').onchange();
+    if(jd) $('#alja').value=jd; js.forEach(d=>document.querySelector(`#aljb .chip[data-d="${d}"]`)?.classList.add('on'));
+    $('#als').value=E.creneau||'tous'; if(E.heure){ const m=/(\d+)h(\d+)/.exec(E.heure); if(m) $('#alh').value=m[1].padStart(2,'0')+':'+m[2]; } }
 }
 async function saveAlert(btn){ btn.disabled=true;
   const f=$('#alf').value.trim()?await resolvePlace($('#alf').value):'', t=$('#alt').value.trim()?await resolvePlace($('#alt').value):'';
@@ -1400,6 +1411,11 @@ async function saveAlert(btn){ btn.disabled=true;
   const mode=$('#alj').value, days=[...document.querySelectorAll('#aljb .chip.on')].map(b=>+b.dataset.d);
   if(mode==='date'&&!$('#alja').value){btn.disabled=false;return toast('Choisis la date');}
   if(mode==='days'&&!days.length){btn.disabled=false;return toast('Choisis au moins un jour');}
+  const E=window._aled; if(E){ window._aled=null;
+    const {error}=await sb.rpc(E.adm?'admin_update_alert':'update_my_alert',{p_id:E.id,p_from:f,p_to:t,p_slot:$('#als').value,p_date:mode==='date'?$('#alja').value:null,p_days:mode==='days'?days:null,p_time:$('#alh').value||null});
+    if(error){ window._aled=E; btn.disabled=false; return toast(errMsg(error)); }
+    closeSheet(); toast(E.adm?'Alerte corrigée ✅ Le membre est prévenu':'Alerte modifiée ✅');
+    if(E.adm){ if(E.from==='hist') openHistory(E.uid,E.name); else if(typeof loadDemand2==='function') loadDemand2(); } else if(tab==='profile') loadAlerts(); return; }
   const {error}=await sb.from('trip_alerts').insert({from_place:f||null,to_place:t||null,slot:$('#als').value,
     alert_date:mode==='date'?$('#alja').value:null, alert_days:mode==='days'?days:null, alert_time:$('#alh').value||null});
   if(error){btn.disabled=false;return toast(errMsg(error));} if(tab==='profile') loadAlerts();
@@ -1429,7 +1445,7 @@ async function openStats(){ sheet('<h2>📊 Mon historique</h2><div class="hint"
     <button class="btn sec" onclick="closeSheet()">Fermer</button>`; }
 async function loadAlerts(){ const el=$('#alerts'); if(!el) return;
   const {data}=await sb.from('trip_alerts').select('*').order('created_at');
-  el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>${esc(a.from_place||'Partout')} → ${esc(a.to_place||'Partout')}<br><small class="hint">${esc(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||SLOTS[a.slot])}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.from_place&&a.to_place?`<button class="btn small sec" onclick="shareNeed('${jsq(a.from_place)}','${jsq(a.to_place)}','${jsq(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'')}')">🔗 Partager</button>`:''}<button class="btn small sec" onclick="delAlert(${a.id})">Supprimer</button></span></div>`).join('')||'<div class="hint">Aucune alerte. Crée-en une pour être prévenu des nouveaux trajets.</div>'; }
+  el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>${esc(a.from_place||'Partout')} → ${esc(a.to_place||'Partout')}<br><small class="hint">${esc(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||SLOTS[a.slot])}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.from_place&&a.to_place?`<button class="btn small sec" onclick="shareNeed('${jsq(a.from_place)}','${jsq(a.to_place)}','${jsq(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'')}')">🔗 Partager</button>`:''}<button class="btn small sec" onclick='editAlert(${esc(JSON.stringify({id:a.id,de:a.from_place,vers:a.to_place,creneau:a.slot,jour:a.alert_date,jours:a.alert_days,heure:a.alert_time?a.alert_time.slice(0,5).replace(":","h"):null}))})'>✏️ Modifier</button><button class="btn small sec" onclick="delAlert(${a.id})">Supprimer</button></span></div>`).join('')||'<div class="hint">Aucune alerte. Crée-en une pour être prévenu des nouveaux trajets.</div>'; }
 async function delAlert(id){ await sb.from('trip_alerts').delete().eq('id',id); loadAlerts(); }
 
 /* ======== Avis ======== */
@@ -1584,7 +1600,7 @@ async function openHistory(uid,name){ const u=(openAdmin._data||[]).find(x=>x.ui
     const tid=t=>(UT||[]).find(x=>x.driver_id===uid&&new Date(x.depart_at).getTime()===new Date(t.depart).getTime())?.id;
     const tr=(A.trajets||[]).map(t=>`<div class="meta" style="display:block">🚗 <b>${esc(t.de)} → ${esc(t.vers)}</b> · ${dl(t.depart)}<br><small>${t.reservees}/${t.places} place${t.places>1?'s':''} réservée${t.reservees>1?'s':''} · ${eur(t.prix)}${t.demandes?` · <b style="color:#b45309">${t.demandes} demande${t.demandes>1?'s':''} en attente</b>`:''}</small>${tid(t)?` <button class="link" style="font-size:12px" onclick="openTripFile('${tid(t)}')">📋 Fiche</button>`:''}</div>`).join('');
     const bk=(A.reservations||[]).map(b=>`<div class="meta" style="display:block">🧍 <b>${esc(b.de)} → ${esc(b.vers)}</b> · ${dl(b.depart)}<br><small>avec ${esc(b.conducteur||'?')} · ${nPl(b.places)} · ${ST[b.statut]||b.statut}${b.paye?' · 💳 payé':''}</small></div>`).join('');
-    const al=(A.alertes||[]).map(a=>{ const m=alertMatches(a,UT,uid); return `<div class="meta" style="display:block">🔔 <b>${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}</b>${!a.de||!a.vers?' <span class="tag" style="background:#fef3c7;color:#92400e">⚠️ alerte trop large</span>':''} · ${esc(whenText(a.jour,a.jours,a.heure,a.creneau)||'n\'importe quand')}${matchHtml(m)}<br>${m.length?(u?.email?`<button class="btn small" style="margin-top:4px" onclick="relance(['${jsq(u.email)}'],['${uid}'],'${nm}',${esc(JSON.stringify(m.slice(0,3).map(t=>t.id)))})">✉️ Relancer</button>`:''):`<button class="btn small sec" style="margin-top:4px" onclick="fbPost('${jsq(a.de||'')}','${jsq(a.vers||'')}','${a.creneau||'tous'}',1,'${jsq(whenText(a.jour,a.jours,a.heure,a.creneau)||'')}')">📣 Post FB</button>`}</div>`; }).join('');
+    const al=(A.alertes||[]).map(a=>{ const m=alertMatches(a,UT,uid); return `<div class="meta" style="display:block">🔔 <b>${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}</b>${!a.de||!a.vers?' <span class="tag" style="background:#fef3c7;color:#92400e">⚠️ alerte trop large</span>':''} · ${esc(whenText(a.jour,a.jours,a.heure,a.creneau)||'n\'importe quand')}${matchHtml(m)}<br>${m.length?(u?.email?`<button class="btn small" style="margin-top:4px" onclick="relance(['${jsq(u.email)}'],['${uid}'],'${nm}',${esc(JSON.stringify(m.slice(0,3).map(t=>t.id)))})">✉️ Relancer</button>`:''):`<button class="btn small sec" style="margin-top:4px" onclick="fbPost('${jsq(a.de||'')}','${jsq(a.vers||'')}','${a.creneau||'tous'}',1,'${jsq(whenText(a.jour,a.jours,a.heure,a.creneau)||'')}')">📣 Post FB</button>`}${a.id?` <button class="btn small sec" style="margin-top:4px" onclick='editAlert(${esc(JSON.stringify({id:a.id,de:a.de,vers:a.vers,creneau:a.creneau,jour:a.jour,jours:a.jours,heure:a.heure,adm:1,uid,name,from:"hist"}))})'>✏️ Corriger</button>`:''}</div>`; }).join('');
     el.innerHTML=`${tr?'<div class="hint"><b>Trajets proposés</b></div>'+tr:''}${bk?'<div class="hint" style="margin-top:6px"><b>Réservations</b></div>'+bk:''}${al?'<div class="hint" style="margin-top:6px"><b>Alertes</b></div>'+al:''}${tr||bk||al?'':'<div class="hint">Aucun trajet, réservation ni alerte en cours.</div>'}`; });
   const {data,error}=await sb.rpc('admin_user_history',{target:uid}); const el=$('#hbox'); if(!el) return;
   if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }

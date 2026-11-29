@@ -231,7 +231,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-28h'; let _vChk=0;
+const APP_V='2026-11-29a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -853,7 +853,8 @@ const tripUrl=(id,src)=>`${SITE}?t=${id}${src?'&s='+src:''}`, routeUrl=(a,b,src)
 // Suivi des partages : d'où vient le visiteur (m = membre, a = admin, i = invitation)
 const VID=(()=>{ try{ let v=localStorage.getItem('vid'); if(!v){ v=Math.random().toString(36).slice(2)+Date.now().toString(36); localStorage.setItem('vid',v); } return v; }catch(e){ return 'x'+Date.now(); } })();
 const shareSrc=()=>{ try{ const o=JSON.parse(localStorage.getItem('ssrc')||'null'); return o&&Date.now()-o.at<30*864e5?o.s:null; }catch(e){ return null; } };
-function logShare(ev,src){ src=src||shareSrc(); if(!src||!configured) return; sb.rpc('log_share',{p_src:src,p_ev:ev,p_vid:VID}).then(()=>{},()=>{}); }
+const shareGrp=()=>{ try{ const o=JSON.parse(localStorage.getItem('ssrc')||'null'); return o&&o.g&&Date.now()-o.at<30*864e5?+o.g:null; }catch(e){ return null; } };
+function logShare(ev,src){ src=src||shareSrc(); if(!src||!configured) return; const g=src==='a'?shareGrp():null; sb.rpc('log_share',g?{p_src:src,p_ev:ev,p_vid:VID,p_grp:g}:{p_src:src,p_ev:ev,p_vid:VID}).then(()=>{},()=>{}); }
 async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).maybeSingle();
   if(data) tripsCache.push(data); return data; }
@@ -873,7 +874,7 @@ async function shareWithImage(o,txt,url){ const full=txt+'\n'+url; let copied=fa
   if(copied) toast('Lien copié ✅ Colle-le dans Facebook ou un message');
   else sheet(`<h2>🔗 Partager</h2><textarea rows="4" style="width:100%">${esc(full)}</textarea><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 async function openLinks(){ const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
-  if(['m','a','i'].includes(sr)){ try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now()})); }catch(e){} logShare('visit',sr); }
+  if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
   if(!t&&!de&&!ve&&!ad){ if(sr) history.replaceState(null,'',location.pathname); return; } history.replaceState(null,'',location.pathname);
   if(t){ const tr=await getTrip(t); if(!tr||new Date(tr.depart_at)<new Date()) return toast('Ce trajet n\'est plus disponible'); tab='search'; render(); openTrip(t); return; }
   if(de||ve){ filter={from:de||'', to:ve||'', date:'', period:'all'}; tab='search'; render(); return; }
@@ -1127,7 +1128,7 @@ async function reviewVerif(uid,ok,btn){
   const u=(openAdmin._data||[]).find(x=>x.uid===uid); if(ok){ if(u){u.verified=true;u.verified_until=until;} if(uid===user.id){me.verified=true;me.verified_until=until;} }
   toast(ok?'Membre vérifié ✅ Documents supprimés':redo.length?'Document à refaire demandé ✅ Les autres sont gardés':'Demande refusée, documents supprimés'); loadVerifQueue(); $('#aq')?.oninput?.();
 }
-const ADM_TABS=[['home','📈','Accueil'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication']];
+const ADM_TABS=[['home','📈','Accueil'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes']];
 function admTab(k){ openAdmin._tab=k; document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
   document.querySelectorAll('#adm .admt button').forEach(b=>b.classList.toggle('on',b.dataset.t===k)); const c=$('#adm .admc'); if(c) c.scrollTop=0; }
 function closeAdmin(){ const A=$('#adm'); if(A) A.style.display='none'; document.body.style.overflow=''; closeSheet(); }
@@ -1153,6 +1154,7 @@ async function openAdmin(refresh){
      <section data-t="badges"><h3>✓ Demandes de badge</h3><div id="vqueue"><div class="hint">Chargement…</div></div></section>
      <section data-t="pay"><h3>💳 Paiements par carte en cours</h3><div id="apay"><div class="hint">Chargement…</div></div></section>
      <section data-t="rep"><h3>🚩 Signalements</h3><div id="rqueue"><div class="hint">Chargement…</div></div></section>
+     <section data-t="grp"><h3>📣 Groupes Facebook</h3><div id="agrp"><div class="hint">Chargement…</div></div></section>
      <section data-t="com"><h3>📧 Écrire aux membres</h3><div id="amail"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📢 Annonces dans l’appli</h3><div id="aann"><div class="hint">Chargement…</div></div></section>
     </div>`;
   admTab(openAdmin._tab||'home');
@@ -1171,7 +1173,7 @@ async function openAdmin(refresh){
       return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}<br><small style="color:var(--m)">${esc(u.email||'')}<br>${sum}</small></span></span>
       ${u.verified?'':`<button class="btn small" onclick="setVerified('${u.uid}',true,this)">✓ Vérifier</button>`}</div>`; }).join(''); };
   openAdmin._rows=()=>{ const ff=(FIL.find(x=>x[0]===fil)||FIL[0])[2]; return (data||[]).filter(ff); };
-  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
+  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
 }
 
 async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,error}=await sb.rpc('admin_payments');
@@ -1248,13 +1250,51 @@ function fbDraw(o){ const S=1080, cv=document.createElement('canvas'); cv.width=
   y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<910){ c.fillText(l,72,y); y+=56; } });
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
   return cv; }
+// ===== Groupes Facebook gérés dans l'admin (onglet Groupes) =====
+let GRP=null;
+const GST={libre:['✅','Libre','#dcfce7','#166534'],validation:['⏳','Validation admin','#fef3c7','#92400e'],relais:['🤝','Via quelqu\'un','#e0e7ff','#3730a3'],refuse:['🚫','Refusé','#fee2e2','#991b1b']};
+const gBadge=st=>{ const x=GST[st]||GST.libre; return `<span class="tag" style="background:${x[2]};color:${x[3]}">${x[0]} ${x[1]}</span>`; };
+const kfmt=n=>n?(n>=1000?(Math.round(n/100)/10).toString().replace('.',',')+' k':String(n)):'';
+const gAgo=t=>{ if(!t) return 'jamais posté'; const d=Math.floor((Date.now()-new Date(t))/864e5); return d<=0?'posté aujourd\'hui':d===1?'posté hier':`posté il y a ${d} j`; };
+const gNext=g=>{ if(!g.last||!g.limit_days) return null; const n=new Date(+new Date(g.last)+g.limit_days*864e5); return n>new Date()?n:null; };
+async function loadGroups(force){ if(GRP&&!force) return GRP; const {data,error}=await sb.rpc('admin_groups'); if(error){ GRP=null; return null; } GRP=data||[];
+  ensurePlaces(GRP.flatMap(g=>g.cities||[])).then(()=>{},()=>{}); return GRP; }
+const sameTown=(a,b)=>{ a=(a||'').toLowerCase(); b=(b||'').toLowerCase(); return !!a&&!!b&&(a===b||a.includes(b)||b.includes(a)); };
+function rankGroups(de,vers,week){ const out=[];
+  (GRP||[]).filter(g=>g.status!=='refuse').forEach(g=>{ const C=g.cities||[]; let sc=0, why='';
+    if(de&&C.some(c=>sameTown(c,de))){ sc=100; why='départ'; }
+    else if(vers&&C.some(c=>sameTown(c,vers))){ sc=90; why='arrivée'; }
+    else { [[de,'départ proche',60],[vers,'arrivée proche',55]].forEach(([v,l,b])=>{ if(!v||!PLACES[v]) return; C.forEach(c=>{ if(!PLACES[c]) return; const km=dkm(v,c)/1.3; if(km<=15&&b-km>sc){ sc=b-km; why=`${l} (${c}, ${Math.round(km)} km)`; } }); });
+      if(!sc&&de&&vers&&PLACES[de]&&PLACES[vers]) C.forEach(c=>{ const x=detourKm(de,vers,c,c); if(x!=null&&x<=5&&40>sc){ sc=40; why=`sur la route (${c})`; } }); }
+    if(!sc&&week&&g.big){ sc=30; why='grand groupe'; }
+    if(sc) out.push({g,sc:sc+(g.big?5:0)+Math.min(5,(g.members||0)/20000),why}); });
+  return out.sort((a,b)=>b.sc-a.sc); }
+function gRow(r,i){ const g=r.g, nx=gNext(g), canShare=g.status==='libre'||g.status==='validation';
+  const btn=!canShare?`<span class="tag">${g.status==='relais'?'🤝 pas de post direct':'🚫'}</span>`
+    : nx?`<button class="btn small sec" disabled>⏳ le ${nx.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}</button>`
+    : `<button class="btn small" onclick="fbShareG(${g.id})">📤 Partager</button>`;
+  const recent=g.last&&Date.now()-new Date(g.last)<4*864e5;
+  return `<div class="meta" style="align-items:center"><span>${i<4?'⭐ ':''}<b>${esc(g.name)}</b>${g.members?` <small style="color:var(--m)">· ${kfmt(g.members)}</small>`:''}<br><small>${gBadge(g.status)} ${r.why?esc(r.why)+' · ':''}${gAgo(g.last)}${g.note?`<br><i>${esc(g.note)}</i>`:''}</small>${recent?`<br><button class="link" style="font-size:12px;color:#b91c1c" onclick="grpRefused(${g.id},this)">Post supprimé par l'admin ?</button>`:''}</span><span style="flex:none">${btn}</span></div>`; }
+async function fbGroupsBlock(de,vers,week,city){ const el=$('#fbg'); if(!el) return; const G=await loadGroups(); if(!$('#fbg')) return;
+  if(!G){ const L=week&&city==='Toutes'?[]:fbGroupsFor(week?city:de,week?'':vers); el.innerHTML=L.length?`<h3 style="margin-top:14px">👉 Groupes conseillés</h3><div class="chips">${L.map(fbChip).join('')}</div>`:''; return; }
+  const R=rankGroups(week?(city==='Toutes'?'':city):de, week?'':vers, week);
+  window._fbRank=R; el.innerHTML=`<h3 style="margin-top:14px">👉 Groupes conseillés</h3><div class="hint">📤 Partager copie le texte et ouvre le partage : choisis <b>Facebook → Vos groupes</b>, puis le groupe, et colle le texte.</div>`
+    +(R.length?R.slice(0,4).map(gRow).join('')+(R.length>4?`<details style="margin-top:6px"><summary style="cursor:pointer"><b>Autres groupes (${R.length-4})</b></summary>${R.slice(4).map((r,i)=>gRow(r,i+4)).join('')}</details>`:''):'<div class="hint">Aucun groupe ne correspond. Ajoute-en dans l\'onglet 📣 Groupes.</div>'); }
+async function fbShareG(id){ const g=(GRP||[]).find(x=>x.id===id); if(!g) return; const nx=gNext(g); if(nx) return toast('Prochain post possible le '+nx.toLocaleDateString('fr-FR'));
+  const o=window._fb?.o||{}; const t=String(o.t||'').replace(/([?&])s=a(?![\w])/g,'$1s=a&g='+id);
+  try{ await navigator.clipboard.writeText(t); }catch(e){}
+  const b=await fbBlob(), f=new File([b],'covoit-andelys-post.png',{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ return; } } else fbSave();
+  const {error}=await sb.rpc('admin_log_group_post',{p_id:id,p_kind:o.k||'post',p_ref:[o.de,o.vers].filter(Boolean).join(' → ')||'semaine'});
+  if(error) return toast(errMsg(error)); toast('Texte copié 📋 Colle-le dans la publication'); await loadGroups(true); refreshFbg(); }
+function refreshFbg(){ const a=window._fbArgs; if(a) fbGroupsBlock(...a); if($('#agrp')) drawGroupsTab(); }
+async function grpRefused(id,btn){ if(btn) btn.disabled=true; const {error}=await sb.rpc('admin_group_refused',{p_id:id}); if(error) return toast(errMsg(error)); toast('Noté : groupe passé en 🚫 Refusé'); await loadGroups(true); refreshFbg(); }
 function fbImg(o){
-  const cv=fbDraw(o); window._fb={o,cv}; const G=fbGroupsFor(o.de,o.vers);
+  const cv=fbDraw(o); window._fb={o,cv}; const G=[]; window._fbArgs=[o.de,o.vers,false,'']; setTimeout(()=>fbGroupsBlock(o.de,o.vers,false,''),50);
   sheet(`<h2>🖼️ Post Facebook</h2><img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block">
     <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>
     <div class="hint">Choisis Facebook, puis le groupe. Dans la publication, <b>appuie longuement → Coller</b> pour ajouter le texte.</div>
-    <h3 style="margin-top:14px">👉 Groupes conseillés</h3><div class="hint">Touche le groupe une fois publié, pour garder la date. ⚠️ = déjà posté il y a moins de 7 jours : évite d'y republier.</div>
-    <div class="chips">${G.map(fbChip).join('')}</div>
+    <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <div class="note warn" style="margin-top:10px">📏 Règle d'or : <b>1 post par groupe et par semaine maximum</b>, sinon les admins peuvent exclure la page.</div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(o.t)}</textarea></details>
     <button class="btn sec" onclick="fbSave()">💾 Enregistrer l'image</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
@@ -1299,11 +1339,11 @@ async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h
   const R=rows.slice(0,T?6:5), cv=fbDrawList(WK.k,R,WK.city), cityTxt=WK.city!=='Toutes'?(T?` autour de ${WK.city}`:` autour de ${WK.city}`):'';
   const t=T?`🚗 Les covoiturages de la semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a')}`).join('\n\n')}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #LesAndelys #Eure`
     :`🙋 Ils cherchent un covoiturage cette semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} (${r.sub})`).join('\n')}\n\n🚗 Vous faites l'un de ces trajets ? Publiez-le en 1 minute sur Covoit' Andelys : ils sont prévenus tout de suite et vous partagez vos frais d'essence.\n👉 https://covoit-andelys.fr/?s=a\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
-  window._fb={o:{t},cv}; const G=WK.city==='Toutes'?[]:fbGroupsFor(WK.city,'');
+  window._fb={o:{t,k:'semaine'},cv}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
   sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">
     <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>
     <div class="hint">${WK.city==='Toutes'?`Publie-le sur <b>ta page</b> (${T?'dimanche 11h':'mercredi'}), puis partage le post de la page dans <b>1 groupe</b> cette semaine.`:'Choisis Facebook, puis le groupe. Dans la publication : appui long → Coller.'}</div>
-    ${G.length?`<h3 style="margin-top:14px">👉 Groupes conseillés</h3><div class="chips">${G.map(fbChip).join('')}</div><div class="note warn" style="margin-top:10px">📏 1 post par groupe et par semaine maximum.</div>`:''}
+    <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(t)}</textarea></details>
     <button class="btn sec" onclick="fbSave()">💾 Enregistrer l'image</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
 function showFbText(t){ sheet(`<h2>📣 Post Facebook</h2><div class="hint">Appui long → Tout sélectionner → Copier</div><textarea rows="12" style="width:100%">${esc(t)}</textarea><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
@@ -1451,7 +1491,15 @@ async function syncPush(){ try{
 }catch(_){} }
 async function disablePush(){ try{ localStorage.setItem('covoit_push_off','1'); }catch(_){} const reg=swReg||await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
   if(sub){ await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } toast('Notifications désactivées'); render(); }
-async function installApp(){
+function installBanner(){ try{ if(isStandalone()||!/android|iphone|ipad|ipod/i.test(navigator.userAgent)||$('#ibar')) return;
+  const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); if(o.n>=3||Date.now()-o.at<7*864e5) return;
+  const d=document.createElement('div'); d.id='ibar'; d.style.cssText='position:fixed;left:10px;right:10px;bottom:84px;z-index:8;background:#0f766e;color:#fff;border-radius:16px;padding:12px 44px 12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;line-height:1.4';
+  d.innerHTML=`📲 <b>Installe Covoit' Andelys sur ton téléphone</b><br><small>Gratuit, sans passer par le Play Store.</small><br><button class="btn small" style="margin-top:8px;background:#fff;color:#0f766e" onclick="installApp()">Installer</button><button aria-label="Fermer" onclick="closeIbar()" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:22px;padding:6px">✕</button>`;
+  document.body.appendChild(d); }catch(e){} }
+function closeIbar(){ try{ const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); localStorage.setItem('ibar',JSON.stringify({n:o.n+1,at:Date.now()})); }catch(e){} $('#ibar')?.remove(); }
+addEventListener('appinstalled',()=>{ $('#ibar')?.remove(); });
+setTimeout(installBanner,4000);
+async function installApp(){ if($('#ibar')){ try{ const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); localStorage.setItem('ibar',JSON.stringify({n:o.n,at:Date.now()})); }catch(e){} $('#ibar').remove(); }
   if(installEvt){ installEvt.prompt(); const r=await installEvt.userChoice; installEvt=null; if(r.outcome==='accepted') toast('Appli installée 📲'); return; }
   sheet(`<h2>📲 Installer l'appli</h2>${isIOS()
     ? '<p>Sur <b>iPhone</b> (avec Safari) :</p><ol><li>Touche le bouton <b>Partager</b> ⬆️ en bas de l\'écran</li><li>Choisis <b>« Sur l\'écran d\'accueil »</b></li><li>Touche <b>Ajouter</b></li></ol><p>Ouvre ensuite l\'appli depuis l\'icône pour activer les notifications.</p>'
@@ -1623,16 +1671,54 @@ function showAnnc(){ const el=$('#annc'); if(!el) return; const seen=annSeen(), 
   const ok=a=> a.audience==='all' || (user && ((a.audience==='drivers'&&mode==='driver')||(a.audience==='passengers'&&mode==='passenger')||(a.audience==='new'&&fresh)||(a.audience==='unverified'&&me&&!me.verified)));
   el.innerHTML=ANNC.filter(a=>ok(a)&&!seen.includes(a.id)).slice(0,2).map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}${esc(a.body)}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join(''); }
 function hideAnnc(id){ const s=annSeen(); s.push(id); try{ localStorage.setItem('covoit_ann',JSON.stringify(s.slice(-50))); }catch(e){} showAnnc(); }
+let GF='big';
+function drawGroupsTab(){ const el=$('#agrp'); if(!el) return; if(!GRP){ el.innerHTML='<div class="hint">Installe la mise à jour SQL maj50 pour gérer les groupes ici.</div>'; return; }
+  const F={big:['Grands',g=>g.big&&g.status!=='refuse'],vil:['Villages',g=>!g.big&&g.status!=='refuse'],ref:['Refusés',g=>g.status==='refuse'],all:['Tous',g=>true]};
+  const L=GRP.filter(F[GF][1]);
+  el.innerHTML=`<button class="btn small" onclick="editGroup()">➕ Ajouter un groupe</button>
+    <div class="chips" style="margin:10px 0">${Object.entries(F).map(([k,[l,f]])=>`<button class="chip ${k===GF?'on':''}" onclick="GF='${k}';drawGroupsTab()">${l} (${GRP.filter(f).length})</button>`).join('')}</div>
+    <div class="hint">Touche le statut pour le changer. Les visites et inscriptions viennent des liens partagés dans chaque groupe.</div>`
+    +(L.map(g=>{ const nx=gNext(g); return `<div class="card" style="margin:8px 0;padding:12px">
+      <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b>${g.url?`<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.name)}</a>`:esc(g.name)}</b><button class="link" style="flex:none" onclick="grpStatus(${g.id})">${gBadge(g.status)}</button></div>
+      <small style="color:var(--m)">${g.members?kfmt(g.members)+' membres · ':''}${(g.cities||[]).map(esc).join(', ')||'aucune ville'}${g.big?' · ⭐ grand groupe':''} · ${g.limit_days?`1 post / ${g.limit_days} j`:'sans limite'}</small>
+      ${g.note?`<div class="hint" style="margin:4px 0 0"><i>${esc(g.note)}</i></div>`:''}
+      <div class="hint" style="margin:6px 0 0">📅 ${gAgo(g.last)}${nx?` · ⏳ prochain le ${nx.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}`:''}${g.refused?` · ${g.refused} refusé${g.refused>1?'s':''}`:''} · 👁 <b>${g.visits||0}</b> visite${g.visits>1?'s':''} · ✍️ <b>${g.signups||0}</b> inscrit${g.signups>1?'s':''}</div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small sec" onclick="editGroup(${g.id})">✏️ Modifier</button>${g.last&&!['refuse'].includes(g.status)?`<button class="btn small sec" onclick="grpRefused(${g.id},this)">🚫 Post supprimé</button>`:''}</div></div>`; }).join('')||'<div class="hint">Aucun groupe dans cette liste.</div>'); }
+function grpStatus(id){ const g=GRP.find(x=>x.id===id); sheet(`<h2>Statut du groupe</h2><div class="hint">${esc(g.name)}</div>${Object.entries(GST).map(([k,x])=>`<button class="btn ${k===g.status?'':'sec'}" onclick="setGrpStatus(${id},'${k}')">${x[0]} ${x[1]}</button>`).join('')}
+  <div class="hint">✅ tu peux poster · ⏳ tu postes, l'admin valide · 🤝 tu ne postes pas toi-même (relais) · 🚫 groupe masqué des suggestions</div><button class="btn sec" onclick="closeSheet()">Retour</button>`); }
+async function setGrpStatus(id,st){ const {error}=await sb.rpc('admin_set_group_status',{p_id:id,p_status:st}); if(error) return toast(errMsg(error)); closeSheet(); toast('Statut mis à jour'); await loadGroups(true); drawGroupsTab(); }
+function editGroup(id){ const g=id?GRP.find(x=>x.id===id):{name:'',url:'',members:'',cities:[],big:false,status:'libre',limit_days:7,note:''};
+  sheet(`<h2>${id?'✏️ Modifier le groupe':'➕ Nouveau groupe'}</h2>
+    <label>Nom du groupe</label><input id="gn" maxlength="120" value="${esc(g.name)}">
+    <label>Lien du groupe (facultatif)</label><input id="gu" maxlength="300" placeholder="https://www.facebook.com/groups/…" value="${esc(g.url||'')}">
+    <label>Nombre de membres</label><input id="gm" type="number" inputmode="numeric" value="${g.members||''}">
+    <label>Villes couvertes</label><input id="gc" placeholder="Ex : Vernon, Saint-Marcel" value="${esc((g.cities||[]).join(', '))}">
+    <div class="hint">L'appli propose ce groupe pour les trajets qui partent, arrivent ou passent près de ces villes.</div>
+    <label>Statut</label><select id="gs">${Object.entries(GST).map(([k,x])=>`<option value="${k}" ${k===g.status?'selected':''}>${x[0]} ${x[1]}</option>`).join('')}</select>
+    <label>Limite</label><select id="gl">${[[0,'Sans limite'],[3,'1 post tous les 3 jours'],[7,'1 post par semaine'],[14,'1 post toutes les 2 semaines'],[30,'1 post par mois']].map(([v,l])=>`<option value="${v}" ${+g.limit_days===v?'selected':''}>${l}</option>`).join('')}</select>
+    <label>Note (règle, conseil)</label><input id="gno" maxlength="200" placeholder="Ex : trajet concret, sans lien" value="${esc(g.note||'')}">
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--t);font-size:15px"><input type="checkbox" id="gb" style="width:20px;height:20px" ${g.big?'checked':''}> ⭐ Grand groupe (proposé pour les posts de la semaine)</label>
+    <button class="btn" style="margin-top:12px" onclick="saveGroup(${id||'null'},this)">Enregistrer</button>
+    ${id?`<button class="btn sec" style="color:#b91c1c" onclick="delGroup(${id},this)">Supprimer ce groupe</button>`:''}<button class="btn sec" onclick="closeSheet()">Retour</button>`); }
+async function saveGroup(id,btn){ const name=$('#gn').value.trim(); if(!name) return toast('Donne un nom au groupe'); const url=$('#gu').value.trim(); if(url&&!/^https:\/\//.test(url)) return toast('Le lien doit commencer par https://');
+  btn.disabled=true; const {error}=await sb.rpc('admin_save_group',{p_id:id,p_name:name,p_url:url,p_members:+$('#gm').value||null,p_cities:$('#gc').value.split(',').map(x=>x.trim()).filter(Boolean),p_big:$('#gb').checked,p_status:$('#gs').value,p_limit:+$('#gl').value,p_note:$('#gno').value.trim()});
+  if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe enregistré ✅'); await loadGroups(true); drawGroupsTab(); }
+async function delGroup(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_group',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe supprimé'); await loadGroups(true); drawGroupsTab(); }
 async function loadAdminAnnc(){ const el=$('#aann'); if(!el) return; const {data,error}=await sb.rpc('admin_list_announcements');
   if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }
-  el.innerHTML=`<label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi">
-    <label>Message</label><textarea id="anb" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !"></textarea>
-    <div class="row"><div><label>Pour qui</label><select id="ana">${Object.entries(ANN_AUD).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select></div>
-    <div><label>Pendant</label><select id="and"><option value="1">1 jour</option><option value="3" selected>3 jours</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="3650">Toujours</option></select></div></div>
-    <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anp" style="width:22px;height:22px"> 🔔 Envoyer aussi une notification</label>
-    <button class="btn small" onclick="postAnnc(this)">📢 Publier l'annonce</button>
-    <div class="hint" style="margin-top:10px"><b>En cours</b></div>`+((data||[]).map(a=>`<div class="meta"><span>${a.title?`<b>${esc(a.title)}</b><br>`:''}${esc(a.body)}<br><small style="color:var(--m)">${ANN_AUD[a.audience]||a.audience} · ${new Date(a.ends_at).getFullYear()>new Date().getFullYear()+5?'permanente':'jusqu\'au '+new Date(a.ends_at).toLocaleDateString('fr-FR')}</small></span><button class="btn small sec" onclick="endAnnc(${a.id},this)">Arrêter</button></div>`).join('')||'<div class="hint">Aucune annonce en cours.</div>'); }
+  window._ANNL=data||[]; const E=window._annEdit?window._ANNL.find(a=>a.id===window._annEdit):null; if(window._annEdit&&!E) window._annEdit=null;
+  el.innerHTML=`${E?'<div class="note">✏️ <b>Modification de l\'annonce</b></div>':''}<label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi" value="${E?esc(E.title||''):''}">
+    <label>Message</label><textarea id="anb" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !">${E?esc(E.body):''}</textarea>
+    <div class="row"><div><label>Pour qui</label><select id="ana">${Object.entries(ANN_AUD).map(([k,v])=>`<option value="${k}" ${E&&E.audience===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label>Pendant</label><select id="and">${E?'<option value="0" selected>Garder la date actuelle</option>':''}<option value="1">1 jour</option><option value="3" ${E?'':'selected'}>3 jours</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="3650">Toujours</option></select></div></div>
+    ${E?`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anr" style="width:22px;height:22px"> 🔁 La remontrer à ceux qui l'avaient fermée</label>
+    <button class="btn small" onclick="postAnnc(this)">💾 Enregistrer les modifications</button> <button class="btn small sec" onclick="window._annEdit=null;loadAdminAnnc()">Annuler</button>`
+    :`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anp" style="width:22px;height:22px"> 🔔 Envoyer aussi une notification</label>
+    <button class="btn small" onclick="postAnnc(this)">📢 Publier l'annonce</button>`}
+    <div class="hint" style="margin-top:10px"><b>En cours</b></div>`+((data||[]).map(a=>`<div class="meta"><span>${a.title?`<b>${esc(a.title)}</b><br>`:''}${esc(a.body)}<br><small style="color:var(--m)">${ANN_AUD[a.audience]||a.audience} · ${new Date(a.ends_at).getFullYear()>new Date().getFullYear()+5?'permanente':'jusqu\'au '+new Date(a.ends_at).toLocaleDateString('fr-FR')}</small></span><span style="flex:none;display:flex;flex-direction:column;gap:6px"><button class="btn small sec" onclick="window._annEdit=${a.id};loadAdminAnnc();$('#aann').scrollIntoView({behavior:'smooth'})">✏️ Modifier</button><button class="btn small sec" onclick="endAnnc(${a.id},this)">Arrêter</button></span></div>`).join('')||'<div class="hint">Aucune annonce en cours.</div>'); }
 async function postAnnc(btn){ const body=$('#anb').value.trim(); if(!body) return toast('Écris le message'); btn.disabled=true;
+  if(window._annEdit){ const {error}=await sb.rpc('admin_update_announcement',{p_id:window._annEdit,p_title:$('#ant').value.trim(),p_body:body,p_audience:$('#ana').value,p_days:+$('#and').value,p_reshow:!!$('#anr')?.checked});
+    if(error){ btn.disabled=false; return toast(errMsg(error)); } window._annEdit=null; toast('Annonce modifiée ✅'); loadAdminAnnc(); loadAnnc(); return; }
   const {error}=await sb.rpc('admin_post_announcement',{p_title:$('#ant').value.trim(),p_body:body,p_audience:$('#ana').value,p_days:+$('#and').value,p_push:$('#anp').checked});
   if(error){ btn.disabled=false; return toast(errMsg(error)); } toast('Annonce publiée 📢'); loadAdminAnnc(); loadAnnc(); }
 async function endAnnc(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_end_announcement',{aid:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } toast('Annonce arrêtée'); loadAdminAnnc(); loadAnnc(); }

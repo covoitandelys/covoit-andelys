@@ -72,6 +72,7 @@ nav button{position:relative}nav .dot{position:absolute;top:0;left:55%}
 .msg small{display:block;font-size:11px;opacity:.7}h3{margin:4px 0 8px}
 .feedb{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:456px;background:#0f172a;color:#fff;border-radius:16px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;cursor:pointer}.feedb.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}.feedb b{display:block}.feedb small{opacity:.85}.feedb button{position:absolute;top:6px;right:6px;background:none;border:0;color:#fff;font-size:17px;padding:6px;cursor:pointer}
 .pwrap{position:relative}.psug{display:none;position:absolute;left:0;right:0;top:100%;z-index:40;background:#fff;border:1px solid var(--b);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.14);max-height:280px;overflow:auto;margin-top:4px;min-width:220px}.psug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:none;padding:12px;font:inherit;font-size:15px;color:var(--t);cursor:pointer}.psug button:active{background:#f0fdfa}.psm{padding:10px 12px;font-size:13px;color:var(--m)}
+.pstrip{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:10px 12px 0;text-align:left;background:#fff;border:1px solid #fde68a;border-radius:14px;padding:10px 12px;cursor:pointer;font:inherit;color:#1f2937}.pstrip .pst{flex:none;writing-mode:horizontal-tb;font-size:11px;font-weight:800;color:#92400e;background:#fef3c7;border-radius:10px;padding:6px 8px;max-width:78px;line-height:1.2}.pstrip .psb{flex:1;font-size:13px;line-height:1.4;transition:opacity .35s}.pstrip .psm{flex:none;color:var(--m);font-size:20px}
 .hook{position:relative;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px 40px 12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.5;color:#064e3b}.hook .hk{margin-top:8px;width:auto}.hook .hx{position:absolute;top:6px;right:6px;background:none;border:0;font-size:18px;color:#065f46;padding:6px;cursor:pointer}.hook summary{cursor:pointer}
 .annc{position:relative;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 40px 12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.45;color:#78350f}.annc b{display:block;margin-bottom:2px}.annc button{position:absolute;top:6px;right:6px;background:none;border:0;font-size:18px;color:#92400e;padding:6px;cursor:pointer}
 .legal h2{margin:0 0 8px}.legal h4{margin:16px 0 4px;color:var(--g)}.legal p,.legal li{font-size:14px;line-height:1.5}.legal ul{padding-left:18px;margin:4px 0}
@@ -232,7 +233,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-29b'; let _vChk=0;
+const APP_V='2026-11-29c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1130,13 +1131,13 @@ async function reviewVerif(uid,ok,btn){
   const u=(openAdmin._data||[]).find(x=>x.uid===uid); if(ok){ if(u){u.verified=true;u.verified_until=until;} if(uid===user.id){me.verified=true;me.verified_until=until;} }
   toast(ok?'Membre vérifié ✅ Documents supprimés':redo.length?'Document à refaire demandé ✅ Les autres sont gardés':'Demande refusée, documents supprimés'); loadVerifQueue(); $('#aq')?.oninput?.();
 }
-const ADM_TABS=[['home','📈','Accueil'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes']];
+const ADM_TABS=[['home','📈','Accueil'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes'],['part','🤝','Partenaires']];
 function admTab(k){ openAdmin._tab=k; document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
   document.querySelectorAll('#adm .admt button').forEach(b=>b.classList.toggle('on',b.dataset.t===k)); const c=$('#adm .admc'); if(c) c.scrollTop=0; }
 function closeAdmin(){ const A=$('#adm'); if(A) A.style.display='none'; document.body.style.overflow=''; closeSheet(); }
 function admCount(k,n){ openAdmin._cnt={...(openAdmin._cnt||{}),[k]:n}; const el=$('#admn-'+k); if(el){ el.textContent=n||''; el.style.display=n?'inline-block':'none'; } drawTodo(); }
 function drawTodo(){ const el=$('#atodo'); if(!el) return; const c=openAdmin._cnt||{};
-  const L=[['badges',c.badges,'demande de badge à vérifier','demandes de badge à vérifier'],['dem',c.dem,'demande de réservation sans réponse du conducteur','demandes de réservation sans réponse du conducteur'],['rep',c.rep,'signalement à traiter','signalements à traiter'],['pay',c.pay,'paiement par carte à décider','paiements par carte à décider'],['match',c.match,'alerte de membre avec un trajet qui correspond','alertes de membres avec un trajet qui correspond']].filter(x=>x[1]);
+  const L=[['badges',c.badges,'demande de badge à vérifier','demandes de badge à vérifier'],['dem',c.dem,'demande de réservation sans réponse du conducteur','demandes de réservation sans réponse du conducteur'],['rep',c.rep,'signalement à traiter','signalements à traiter'],['pay',c.pay,'paiement par carte à décider','paiements par carte à décider'],['match',c.match,'alerte de membre avec un trajet qui correspond','alertes de membres avec un trajet qui correspond'],['part',c.part,'demande de partenariat à traiter','demandes de partenariat à traiter']].filter(x=>x[1]);
   const R=(openAdmin._rem||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>🔔 <b>Relancer ${esc(r.prenom||'?')}</b>${r.note?` <small style="color:var(--m)">· ${esc(r.note)}</small>`:''}</span><span>›</span></button>`).join('');
   const F=(openAdmin._fia||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>⚠️ <b>${esc(r.prenom||'?')}</b> <small style="color:var(--m)">· ${[r.absences?r.absences+' absence'+(r.absences>1?'s':'')+' signalée'+(r.absences>1?'s':''):'',r.dernieres?r.dernieres+' annulation'+(r.dernieres>1?'s':'')+' de dernière minute':''].filter(Boolean).join(' · ')} (30 j)</small></span><span>›</span></button>`).join('');
   el.innerHTML=F+R+(L.length?L.map(([k,n,a,b])=>`<button class="meta" style="width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admTab('${k==='match'?'dem':k}')"><span><b style="color:#b45309">${n}</b> ${n>1?b:a}</span><span>›</span></button>`).join(''):((R||F)?'':'<div class="note">Rien à traiter pour l\'instant ✅</div>')); }
@@ -1156,6 +1157,7 @@ async function openAdmin(refresh){
      <section data-t="badges"><h3>✓ Demandes de badge</h3><div id="vqueue"><div class="hint">Chargement…</div></div></section>
      <section data-t="pay"><h3>💳 Paiements par carte en cours</h3><div id="apay"><div class="hint">Chargement…</div></div></section>
      <section data-t="rep"><h3>🚩 Signalements</h3><div id="rqueue"><div class="hint">Chargement…</div></div></section>
+     <section data-t="part"><h3>📩 Demandes reçues</h3><div id="apreq"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📍 Partenaires et points de rendez-vous</h3><div id="amp"><div class="hint">Chargement…</div></div></section>
      <section data-t="grp"><h3>📣 Groupes Facebook</h3><div id="agrp"><div class="hint">Chargement…</div></div></section>
      <section data-t="com"><h3>📧 Écrire aux membres</h3><div id="amail"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📢 Annonces dans l’appli</h3><div id="aann"><div class="hint">Chargement…</div></div></section>
     </div>`;
@@ -1175,7 +1177,7 @@ async function openAdmin(refresh){
       return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}<br><small style="color:var(--m)">${esc(u.email||'')}<br>${sum}</small></span></span>
       ${u.verified?'':`<button class="btn small" onclick="setVerified('${u.uid}',true,this)">✓ Vérifier</button>`}</div>`; }).join(''); };
   openAdmin._rows=()=>{ const ff=(FIL.find(x=>x[0]===fil)||FIL[0])[2]; return (data||[]).filter(ff); };
-  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
+  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
 }
 
 async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,error}=await sb.rpc('admin_payments');
@@ -1493,15 +1495,18 @@ async function syncPush(){ try{
 }catch(_){} }
 async function disablePush(){ try{ localStorage.setItem('covoit_push_off','1'); }catch(_){} const reg=swReg||await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
   if(sub){ await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } toast('Notifications désactivées'); render(); }
-function installBanner(){ try{ if(isStandalone()||!/android|iphone|ipad|ipod/i.test(navigator.userAgent)||$('#ibar')) return;
-  const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); if(o.n>=3||Date.now()-o.at<7*864e5) return;
+function ibarGet(){ try{ return JSON.parse(localStorage.getItem('ibar2')||'{"n":0,"until":0,"inst":false}'); }catch(e){ return {n:0,until:0,inst:false}; } }
+function ibarSet(o){ try{ localStorage.setItem('ibar2',JSON.stringify(o)); }catch(e){} }
+function installBanner(){ try{ if(isStandalone()){ const o=ibarGet(); if(!o.inst) ibarSet({...o,inst:true}); return; }
+  if(!/android|iphone|ipad|ipod/i.test(navigator.userAgent)||$('#ibar')) return;
+  const o=ibarGet(); if(o.inst||o.n>=5||Date.now()<o.until) return;
   const d=document.createElement('div'); d.id='ibar'; d.style.cssText='position:fixed;left:10px;right:10px;bottom:84px;z-index:8;background:#0f766e;color:#fff;border-radius:16px;padding:12px 44px 12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;line-height:1.4';
   d.innerHTML=`📲 <b>Installe Covoit' Andelys sur ton téléphone</b><br><small>Gratuit, sans passer par le Play Store.</small><br><button class="btn small" style="margin-top:8px;background:#fff;color:#0f766e" onclick="installApp()">Installer</button><button aria-label="Fermer" onclick="closeIbar()" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:22px;padding:6px">✕</button>`;
   document.body.appendChild(d); }catch(e){} }
-function closeIbar(){ try{ const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); localStorage.setItem('ibar',JSON.stringify({n:o.n+1,at:Date.now()})); }catch(e){} $('#ibar')?.remove(); }
-addEventListener('appinstalled',()=>{ $('#ibar')?.remove(); });
+function closeIbar(){ const o=ibarGet(); ibarSet({...o,n:o.n+1}); $('#ibar')?.remove(); }
+addEventListener('appinstalled',()=>{ ibarSet({...ibarGet(),inst:true}); $('#ibar')?.remove(); });
 setTimeout(installBanner,4000);
-async function installApp(){ if($('#ibar')){ try{ const o=JSON.parse(localStorage.getItem('ibar')||'{"n":0,"at":0}'); localStorage.setItem('ibar',JSON.stringify({n:o.n,at:Date.now()})); }catch(e){} $('#ibar').remove(); }
+async function installApp(){ if($('#ibar')){ ibarSet({...ibarGet(),until:Date.now()+3*864e5}); $('#ibar').remove(); }
   if(installEvt){ installEvt.prompt(); const r=await installEvt.userChoice; installEvt=null; if(r.outcome==='accepted') toast('Appli installée 📲'); return; }
   sheet(`<h2>📲 Installer l'appli</h2>${isIOS()
     ? '<p>Sur <b>iPhone</b> (avec Safari) :</p><ol><li>Touche le bouton <b>Partager</b> ⬆️ en bas de l\'écran</li><li>Choisis <b>« Sur l\'écran d\'accueil »</b></li><li>Touche <b>Ajouter</b></li></ol><p>Ouvre ensuite l\'appli depuis l\'icône pour activer les notifications.</p>'
@@ -1674,21 +1679,54 @@ let PSTATS=null, PSTATS_AT=0;
 async function loadPubStats(){ if(PSTATS&&Date.now()-PSTATS_AT<10*6e4) return PSTATS; try{ const {data,error}=await sb.rpc('public_stats'); if(!error&&data){ PSTATS=data; PSTATS_AT=Date.now(); } }catch(e){} return PSTATS; }
 function statsLine(d){ if(!d) return ''; const n=x=>Number(x||0).toLocaleString('fr-FR'), P=[];
   if(d.trajets>=10) P.push(`🚗 <b>${n(d.trajets)}</b> trajets cette semaine`); if(d.demandes>=5) P.push(`🙋 <b>${n(d.demandes)}</b> demandes`);
-  if(d.membres>=30) P.push(`👥 <b>${n(d.membres)}</b> membres`); if(d.effectues>=10) P.push(`✅ <b>${n(d.effectues)}</b> trajets effectués`); return P.join(' · '); }
+  if(d.membres>=30) P.push(`👥 <b>${n(d.membres)}</b> membres`); if(d.partenaires>=1) P.push(`🤝 <b>${n(d.partenaires)}</b> commerçant${d.partenaires>1?'s':''} partenaire${d.partenaires>1?'s':''}`); if(d.effectues>=10) P.push(`✅ <b>${n(d.effectues)}</b> trajets effectués`); return P.join(' · '); }
 let hookClosed=false;
 function visitorHook(){ const st=statsLine(PSTATS);
   return `<div class="hook"><b style="font-size:15px;display:block;margin-bottom:2px">🚗 Le covoiturage entre voisins, aux Andelys et alentours</b>
     Trouve un trajet ou partage tes frais d'essence en emmenant quelqu'un sur ta route.${st?`<div style="margin-top:6px">${st}</div>`:''}
     <div style="margin-top:6px">✅ Inscription gratuite en 1 minute</div>
     <button class="btn small hk" onclick="go('profile')">Créer mon compte</button>
-    <details style="margin-top:8px"><summary style="cursor:pointer"><b>📖 Notre histoire</b></summary><p style="margin:6px 0 0">Covoit' Andelys est né ici, aux Andelys, d'un constat simple : sans voiture, se déplacer dans le coin est compliqué. Peu de bus, des trajets courts mais quotidiens… et une panne de voiture suffit pour ne plus pouvoir aller travailler. Pourtant, chaque jour, des voitures font la même route avec des places vides.</p><p style="margin:6px 0 0">L'idée : mettre en relation les voisins qui font le même trajet, pour partager les frais d'essence et se rendre service. Pour aller au travail, au collège, faire ses courses ou se rendre à un rendez-vous. Une appli locale, faite par un habitant, pour tout le monde.</p></details>
+    <details style="margin-top:8px"><summary style="cursor:pointer"><b>📖 Notre histoire</b></summary><p style="margin:6px 0 0">Covoit' Andelys est né ici, aux Andelys, d'un constat simple : sans voiture, se déplacer dans le coin est compliqué. Peu de bus, des trajets courts mais quotidiens… et une panne de voiture suffit pour ne plus pouvoir aller travailler. Pourtant, chaque jour, des voitures font la même route avec des places vides.</p><p style="margin:6px 0 0">L'idée : mettre en relation les voisins qui font le même trajet, pour partager les frais d'essence et se rendre service. Pour aller au travail, au collège, faire ses courses ou se rendre à un rendez-vous. Une appli locale, faite par un habitant, pour tout le monde.</p><p style="margin:6px 0 0">💚 Merci à tous les membres qui font vivre Covoit' Andelys en partageant leurs trajets, et aux commerçants partenaires qui nous ont fait confiance en accueillant nos points de rendez-vous.</p></details>
     <details style="margin-top:6px"><summary style="cursor:pointer"><b>🧭 Comment ça marche</b></summary><p style="margin:6px 0 0">1️⃣ <b>Cherche</b> ton trajet, ou publie le tien<br>2️⃣ <b>Réserve</b> ta place, ou accepte un passager<br>3️⃣ <b>Partage les frais</b> : en espèces, par PayPal ou par carte</p></details>
     <button class="hx" aria-label="Fermer" onclick="hookClosed=true;showAnnc()">✕</button></div>`; }
-function showAnnc(){ const el=$('#annc'); if(!el) return;
-  if(!user){ el.innerHTML=(tab==='search'&&!hookClosed)?visitorHook():''; if(!PSTATS&&tab==='search'&&!hookClosed) loadPubStats().then(d=>{ if(d&&!user&&tab==='search'&&!hookClosed) el.innerHTML=visitorHook(); }); return; }
+// ----- Bandeau « Ils nous font confiance » -----
+let PSI=0, PST=null;
+const partners=()=>MEETPOINTS.filter(x=>x.partner);
+function pstripHtml(){ const P=partners(); if(!P.length) return ''; const x=P[PSI%P.length];
+  return `<button class="pstrip" onclick="partnersSheet()"><span class="pst">🤝 Ils nous font confiance</span><span class="psb" id="psb"><b>${/boulang/i.test(x.name)?'🥐':/brasserie|café|bar/i.test(x.name)?'🍺':'🏪'} ${esc(x.name)}</b>${x.addr?` · ${esc(x.addr)}`:''}<br>${x.offer?`☕ <b>${esc(x.offer)}</b>${x.offerFrom?' dès '+esc(x.offerFrom):''}, quand ton covoiturage part de chez eux`:'Point de rendez-vous : attends ton conducteur au chaud'}</span><span class="psm">›</span></button>`; }
+function partnerStrip(){ const el=$('#pstrip'); if(el) el.innerHTML=pstripHtml(); if(!PST) PST=setInterval(()=>{ const b=$('#psb'); if(!b||partners().length<2) return; b.style.opacity=0; setTimeout(()=>{ PSI++; const e=$('#pstrip'); if(e) e.innerHTML=pstripHtml(); },350); },5000); }
+function partnersSheet(){ const P=partners();
+  sheet(`<h2>🤝 Ils nous font confiance</h2><div class="hint">Ces commerçants accueillent les covoitureurs : tu peux t'y donner rendez-vous et attendre ton conducteur.</div>
+    ${P.map(x=>`<div class="card" style="margin:8px 0;padding:12px"><b>${esc(x.name)}</b><br><small style="color:var(--m)">📍 ${esc(x.addr||'')}${x.cities?.length?', '+esc(x.cities[0]):''}</small>${x.offer?`<div class="note" style="margin:8px 0 0">☕ <b>${esc(x.offer)}</b>${x.offerFrom?' dès '+esc(x.offerFrom):''}<br><small>Pour le conducteur et les passagers d'un covoiturage qui part de chez eux, le jour du trajet : le coupon apparaît dans « Mes trajets » ou « Mes réservations ».</small></div>`:''}</div>`).join('')}
+    <div class="card" style="margin:12px 0;padding:12px;background:#f0fdfa"><b>🏪 Vous êtes commerçant ?</b><div class="hint" style="margin:4px 0 8px">Devenez point de rendez-vous Covoit' Andelys et accueillez de nouveaux clients chaque jour.</div><button class="btn small" onclick="partnerForm()">Devenir partenaire</button></div>
+    <button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
+function partnerForm(){ const ck=(id,l)=>`<label style="display:flex;gap:10px;align-items:center;margin:6px 0;color:var(--t);font-size:15px"><input type="checkbox" id="${id}" style="width:20px;height:20px;flex:none"> ${l}</label>`;
+  sheet(`<h2>🤝 Devenir partenaire</h2><div class="hint">Quelques informations sur votre commerce : nous vous recontactons très vite.</div>
+    <label>Nom du commerce *</label><input id="pf_shop" maxlength="100">
+    <label>Type</label><select id="pf_kind"><option>Boulangerie</option><option>Café / bar</option><option>Restaurant</option><option>Tabac / presse</option><option>Autre</option></select>
+    <label>Adresse</label><input id="pf_addr" maxlength="150"><label>Ville</label><input id="pf_city" maxlength="80" value="Les Andelys">
+    <label>Votre nom *</label><input id="pf_contact" maxlength="80">
+    <div class="row"><div><label>Téléphone</label><input id="pf_phone" type="tel" maxlength="30"></div><div><label>E-mail</label><input id="pf_email" type="email" maxlength="120"></div></div>
+    <h3 style="margin-top:14px">Accueil des covoitureurs</h3>${ck('pf_park','🅿️ Parking gratuit à proximité')}${ck('pf_min','📍 Arrêt minute possible devant ou à côté')}${ck('pf_wait','🪑 Possibilité d\'attendre à l\'intérieur')}
+    <label>Horaires d'ouverture</label><input id="pf_hours" maxlength="120" placeholder="Ex : 6h30 – 19h, fermé le lundi">
+    <h3 style="margin-top:14px">Offre envisageable <small style="font-weight:400;color:var(--m)">(facultatif)</small></h3>${ck('pf_i1','☕ Café offert')}${ck('pf_i2','💶 Petite réduction')}${ck('pf_i3','🥐 Formule à prix spécial')}
+    <input id="pf_offer" maxlength="300" placeholder="Votre idée d'offre (facultatif)">
+    <label>Message</label><textarea id="pf_msg" rows="3" maxlength="800"></textarea>
+    <label>Comment avez-vous connu Covoit' Andelys ?</label><select id="pf_src"><option value="">—</option><option>L'application</option><option>Facebook</option><option>Un client</option><option>L'UCIAL</option><option>Un autre commerçant</option><option>Autre</option></select>
+    <input id="pf_hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
+    ${ck('pf_ok','J\'accepte d\'être recontacté par Covoit\' Andelys *')}
+    <button class="btn" style="margin-top:10px" onclick="sendPartner(this)">Envoyer ma demande</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`); }
+async function sendPartner(btn){ const v=id=>($('#'+id)?.value||'').trim(), c=id=>!!$('#'+id)?.checked;
+  if(!v('pf_shop')||!v('pf_contact')) return toast('Indiquez le nom du commerce et le vôtre'); if(!v('pf_phone')&&!v('pf_email')) return toast('Indiquez un téléphone ou un e-mail'); if(!c('pf_ok')) return toast('Cochez la case pour être recontacté');
+  btn.disabled=true; const ideas=[['pf_i1','Café offert'],['pf_i2','Petite réduction'],['pf_i3','Formule à prix spécial']].filter(([i])=>c(i)).map(x=>x[1]);
+  const {error}=await sb.rpc('submit_partner_request',{p_shop:v('pf_shop'),p_kind:v('pf_kind'),p_addr:v('pf_addr'),p_city:v('pf_city'),p_contact:v('pf_contact'),p_phone:v('pf_phone'),p_email:v('pf_email'),p_parking:c('pf_park'),p_minute:c('pf_min'),p_wait:c('pf_wait'),p_hours:v('pf_hours'),p_ideas:ideas,p_offer:v('pf_offer'),p_message:v('pf_msg'),p_source:v('pf_src'),p_consent:true,p_vid:VID,p_hp:v('pf_hp')});
+  if(error){ btn.disabled=false; return toast(errMsg(error)); }
+  sheet(`<h2>Merci ! 🤝</h2><div class="note">Votre demande est bien envoyée. Nous vous recontactons très vite.</div><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
+function showAnnc(){ const el=$('#annc'); if(!el) return; const strip=tab==='search'?'<div id="pstrip">'+pstripHtml()+'</div>':'';
+  if(!user){ el.innerHTML=((tab==='search'&&!hookClosed)?visitorHook():'')+strip; partnerStrip(); if(!PSTATS&&tab==='search'&&!hookClosed) loadPubStats().then(d=>{ if(d&&!user&&tab==='search'&&!hookClosed) el.innerHTML=visitorHook()+strip; partnerStrip(); }); return; }
   const seen=annSeen(), fresh=me?.created_at && Date.now()-new Date(me.created_at)<7*864e5;
   const ok=a=> a.audience==='all' || (((a.audience==='drivers'&&mode==='driver')||(a.audience==='passengers'&&mode==='passenger')||(a.audience==='new'&&fresh)||(a.audience==='unverified'&&me&&!me.verified)));
-  el.innerHTML=ANNC.filter(a=>ok(a)&&!seen.includes(a.id)).slice(0,2).map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}${esc(a.body)}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join(''); }
+  el.innerHTML=ANNC.filter(a=>ok(a)&&!seen.includes(a.id)).slice(0,2).map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}${esc(a.body)}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join('')+strip; partnerStrip(); }
 function hideAnnc(id){ const s=annSeen(); s.push(id); try{ localStorage.setItem('covoit_ann',JSON.stringify(s.slice(-50))); }catch(e){} showAnnc(); }
 let GF='big';
 function drawGroupsTab(){ const el=$('#agrp'); if(!el) return; if(!GRP){ el.innerHTML='<div class="hint">Installe la mise à jour SQL maj50 pour gérer les groupes ici.</div>'; return; }
@@ -1723,6 +1761,50 @@ async function saveGroup(id,btn){ const name=$('#gn').value.trim(); if(!name) re
   btn.disabled=true; const {error}=await sb.rpc('admin_save_group',{p_id:id,p_name:name,p_url:url,p_members:+$('#gm').value||null,p_cities:$('#gc').value.split(',').map(x=>x.trim()).filter(Boolean),p_big:$('#gb').checked,p_status:$('#gs').value,p_limit:+$('#gl').value,p_note:$('#gno').value.trim()});
   if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe enregistré ✅'); await loadGroups(true); drawGroupsTab(); }
 async function delGroup(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_group',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe supprimé'); await loadGroups(true); drawGroupsTab(); }
+let MPA=[], PRQ=[], MPF='part';
+const PRS={new:'🆕 Nouvelle',contacted:'📞 Contacté',accepted:'✅ Accepté',refused:'❌ Refusé'};
+async function loadPartAdmin(){ const [a,b]=await Promise.all([sb.rpc('admin_meetpoints'),sb.rpc('admin_partner_requests')]);
+  const e1=$('#amp'), e2=$('#apreq'); if(a.error||b.error){ const m='<div class="hint">Installe la mise à jour SQL maj52 pour gérer les partenaires ici.</div>'; if(e1) e1.innerHTML=m; if(e2) e2.innerHTML=''; return; }
+  MPA=a.data||[]; PRQ=b.data||[]; admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); drawMeetAdmin(); }
+function drawPartReq(){ const el=$('#apreq'); if(!el) return;
+  el.innerHTML=PRQ.length?PRQ.map(r=>`<div class="card" style="margin:8px 0;padding:12px${r.status==='new'?';border:2px solid #f59e0b':''}"><b>${esc(r.shop)}</b> <small style="color:var(--m)">· ${esc(r.kind||'')} · ${fdate(r.created_at)}</small>
+      <div class="hint" style="margin:4px 0 0">📍 ${esc([r.addr,r.city].filter(Boolean).join(', ')||'–')}<br>👤 ${esc(r.contact||'')} ${r.phone?`· <a href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>`:''} ${r.email?`· <a href="mailto:${esc(r.email)}">✉️ ${esc(r.email)}</a>`:''}
+      <br>${[r.parking?'🅿️ parking gratuit':'',r.minute?'📍 arrêt minute':'',r.wait_inside?'🪑 attente à l\'intérieur':''].filter(Boolean).join(' · ')||'–'}${r.hours?`<br>🕐 ${esc(r.hours)}`:''}${(r.offer_ideas||[]).length||r.offer_text?`<br>☕ ${esc([...(r.offer_ideas||[]),r.offer_text].filter(Boolean).join(' · '))}`:''}${r.message?`<br>💬 ${esc(r.message)}`:''}${r.source?`<br>🔎 Connu par : ${esc(r.source)}`:''}</div>
+      <div class="chips" style="margin-top:8px">${Object.entries(PRS).map(([k,l])=>`<button class="chip ${k===r.status?'on':''}" onclick="setPrq(${r.id},'${k}')">${l}</button>`).join('')}</div>
+      ${r.status!=='refused'?`<button class="btn small sec" style="margin-top:8px" onclick="acceptPrq(${r.id})">✅ Accepter → créer le partenaire</button>`:''}</div>`).join(''):'<div class="hint">Aucune demande pour l\'instant. Le formulaire est accessible depuis le bandeau « Ils nous font confiance ».</div>'; }
+async function setPrq(id,st){ const {error}=await sb.rpc('admin_set_request_status',{p_id:id,p_status:st}); if(error) return toast(errMsg(error)); const r=PRQ.find(x=>x.id===id); if(r) r.status=st; admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); }
+function acceptPrq(id){ const r=PRQ.find(x=>x.id===id); if(!r) return; window._prqAcc=id;
+  editMeet(null,{name:r.shop,addr:r.addr||'',cities:r.city?[r.city]:[],partner:true,park:!!r.parking,offer:[...(r.offer_ideas||[]),r.offer_text].filter(Boolean).join(' · ').slice(0,80),offer_from:''}); }
+function drawMeetAdmin(){ const el=$('#amp'); if(!el) return; const F={part:['Partenaires',m=>m.partner&&m.active],all:['Tous les points',m=>m.active],off:['En pause',m=>!m.active]};
+  const L=MPA.filter(F[MPF][1]);
+  el.innerHTML=`<button class="btn small" onclick="editMeet()">➕ Ajouter un lieu</button><div class="chips" style="margin:10px 0">${Object.entries(F).map(([k,[l,f]])=>`<button class="chip ${k===MPF?'on':''}" onclick="MPF='${k}';drawMeetAdmin()">${l} (${MPA.filter(f).length})</button>`).join('')}</div>`
+    +(L.map(m=>`<div class="card" style="margin:8px 0;padding:12px"><b>${m.partner?'🤝 ':m.park?'🅿️ ':'📍 '}${esc(m.name)}</b>${m.active?'':' <span class="tag">⏸️ en pause</span>'}<br><small style="color:var(--m)">${esc(m.addr||'')} · ${(m.cities||[]).map(esc).join(', ')}</small>
+      ${m.offer?`<div class="hint" style="margin:4px 0 0">☕ ${esc(m.offer)}${m.offer_from?' dès '+esc(m.offer_from):''}</div>`:''}
+      <div class="hint" style="margin:6px 0 0">📊 Ce mois-ci : <b>${m.trips_month}</b> trajet${m.trips_month>1?'s':''} partis d'ici${m.offer?` · <b>${m.coupons_month}</b> coupon${m.coupons_month>1?'s':''} affiché${m.coupons_month>1?'s':''}`:''} · ${m.trips_next} à venir</div>
+      <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small sec" onclick="editMeet(${m.id})">✏️ Modifier</button><button class="btn small sec" onclick="toggleMeet(${m.id},${!m.active})">${m.active?'⏸️ Mettre en pause':'▶️ Réactiver'}</button></div></div>`).join('')||'<div class="hint">Aucun lieu dans cette liste.</div>'); }
+function editMeet(id,pre){ const m=id?MPA.find(x=>x.id===id):{name:'',addr:'',geo:'',cities:['Les Andelys'],lat:'',lng:'',partner:true,park:false,offer:'',offer_from:'',...(pre||{})}; window._mpPos=m.lat?{lat:m.lat,lng:m.lng}:null;
+  sheet(`<h2>${id?'✏️ Modifier le lieu':'➕ Nouveau lieu'}</h2>
+    <label>Nom</label><input id="mp_n" maxlength="100" value="${esc(m.name)}" placeholder="Ex : Boulangerie La Maison L">
+    <label>Adresse</label><input id="mp_a" maxlength="150" value="${esc(m.addr||'')}" placeholder="Ex : 2 rue de la Madeleine">
+    <label>Villes desservies</label><input id="mp_c" value="${esc((m.cities||[]).join(', '))}" placeholder="Ex : Les Andelys">
+    <button class="btn small sec" style="margin-top:8px" onclick="geoMeet(this)">📍 Trouver la position</button><div class="hint" id="mp_pos">${m.lat?`✅ Position enregistrée (${(+m.lat).toFixed(4)}, ${(+m.lng).toFixed(4)})`:'Position pas encore trouvée'}</div>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:10px;color:var(--t);font-size:15px"><input type="checkbox" id="mp_p" style="width:20px;height:20px" ${m.partner?'checked':''}> 🤝 Commerçant partenaire</label>
+    <label style="display:flex;gap:10px;align-items:center;margin-top:6px;color:var(--t);font-size:15px"><input type="checkbox" id="mp_k" style="width:20px;height:20px" ${m.park?'checked':''}> 🅿️ Parking gratuit (sinon arrêt minute)</label>
+    <div class="row"><div><label>Offre partenaire</label><input id="mp_o" maxlength="80" value="${esc(m.offer||'')}" placeholder="Ex : Café + croissant à 2 €"></div><div><label>Dès</label><input id="mp_f" maxlength="10" value="${esc(m.offer_from||'')}" placeholder="6h30"></div></div>
+    <div class="hint">Laisse l'offre vide s'il n'y en a pas : le coupon n'apparaîtra pas.</div>
+    <button class="btn" style="margin-top:12px" onclick="saveMeet(${id||'null'},this)">Enregistrer</button>
+    ${id?`<button class="btn sec" style="color:#b91c1c" onclick="delMeet(${id},this)">Supprimer définitivement</button>`:''}<button class="btn sec" onclick="closeSheet()">Retour</button>`); }
+async function geoMeet(btn){ const q=[$('#mp_a').value.trim(),($('#mp_c').value.split(',')[0]||'').trim()].filter(Boolean).join(' '); if(!q) return toast('Indique l\'adresse');
+  btn.disabled=true; try{ const r=await fetch(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&limit=1`); const j=await r.json(); const f=j.features?.[0];
+    if(!f) throw 0; const [lng,lat]=f.geometry.coordinates; window._mpPos={lat,lng}; $('#mp_pos').innerHTML=`✅ ${esc(f.properties.label)}`; }catch(e){ $('#mp_pos').textContent='Adresse introuvable : vérifie l\'orthographe et la ville'; } btn.disabled=false; }
+async function saveMeet(id,btn){ const n=$('#mp_n').value.trim(); if(!n) return toast('Donne un nom au lieu'); const P=window._mpPos; if(!P) return toast('Touche « Trouver la position »');
+  btn.disabled=true; const cities=$('#mp_c').value.split(',').map(x=>x.trim()).filter(Boolean);
+  const {error}=await sb.rpc('admin_save_meetpoint',{p_id:id,p_name:n,p_addr:$('#mp_a').value.trim(),p_geo:[$('#mp_a').value.trim(),cities[0]||''].filter(Boolean).join(' '),p_cities:cities,p_lat:P.lat,p_lng:P.lng,p_partner:$('#mp_p').checked,p_park:$('#mp_k').checked,p_offer:$('#mp_o').value.trim(),p_offer_from:$('#mp_f').value.trim()});
+  if(error){ btn.disabled=false; return toast(errMsg(error)); }
+  if(window._prqAcc){ await sb.rpc('admin_set_request_status',{p_id:window._prqAcc,p_status:'accepted'}); window._prqAcc=null; }
+  closeSheet(); toast('Lieu enregistré ✅'); await loadPartAdmin(); loadMeetPoints(); }
+async function toggleMeet(id,on){ const {error}=await sb.rpc('admin_set_meetpoint_active',{p_id:id,p_active:on}); if(error) return toast(errMsg(error)); toast(on?'Lieu réactivé':'Lieu mis en pause'); await loadPartAdmin(); loadMeetPoints(); }
+async function delMeet(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_meetpoint',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Lieu supprimé'); await loadPartAdmin(); loadMeetPoints(); }
 async function loadAdminAnnc(){ const el=$('#aann'); if(!el) return; const {data,error}=await sb.rpc('admin_list_announcements');
   if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }
   window._ANNL=data||[]; const E=window._annEdit?window._ANNL.find(a=>a.id===window._annEdit):null; if(window._annEdit&&!E) window._annEdit=null;
@@ -1829,6 +1911,9 @@ const MEETPOINTS = [
   { name:'Gare de Gaillon-Aubevoye', addr:'rue de la Gare, Aubevoye', cities:['Gaillon',"Le Val d'Hazey (Aubevoye)",'Courcelles-sur-Seine'], lat:49.173862, lng:1.353084, park:true },
   { name:'Aire de covoiturage de Saint-Aubin-sur-Gaillon', addr:'21 rue des Motelles, sortie A13', cities:['Gaillon',"Le Val d'Hazey (Aubevoye)",'Saint-Aubin-sur-Gaillon (aire A13)'], lat:49.139327, lng:1.317403, park:true },
 ];
+async function loadMeetPoints(){ try{ const {data,error}=await sb.from('meet_points').select('*').order('sort').order('name'); if(error||!data||!data.length) return;
+  MEETPOINTS.length=0; data.forEach(m=>MEETPOINTS.push({id:m.id,name:m.name,addr:m.addr||'',cities:m.cities||[],lat:m.lat,lng:m.lng,partner:m.partner,park:m.park,offer:m.offer||undefined,offerFrom:m.offer_from||undefined,geo:m.geo||undefined}));
+  partnerStrip(); }catch(e){} }
 const meetOf = mp => MEETPOINTS.find(x=>mp && mp.startsWith(x.name));
 const partnerOf = mp => meetOf(mp)?.partner;
 const offerOf = mp => { const x=meetOf(mp); return x&&x.partner&&x.offer?x:null; };
@@ -1870,7 +1955,7 @@ const sameDay = d => new Date(d).toDateString()===new Date().toDateString();
 window._cp={};
 const couponBtn = (t,role) => { if(!offerOf(t.meeting_point)||!sameDay(t.depart_at)) return ''; _cp[t.id]={t,role};
   return `<button class="btn" style="margin-top:8px;background:#f59e0b" onclick="couponSheet('${t.id}')">🎟️ Mon offre partenaire</button>`; };
-function couponSheet(id){ const c=_cp[id]; if(!c) return; const t=c.t, x=offerOf(t.meeting_point), d=new Date(t.depart_at);
+function couponSheet(id){ const c=_cp[id]; if(!c) return; const t=c.t, x=offerOf(t.meeting_point), d=new Date(t.depart_at); sb.rpc('log_coupon',{p_name:x.name,p_trip:t.id}).then(()=>{},()=>{});
   sheet(`<div style="background:linear-gradient(160deg,#0f766e,#14b8a6);margin:-20px -20px 0;padding:22px 18px 18px;border-radius:20px 20px 0 0;text-align:center;color:#fff">
     <div style="font-weight:800;opacity:.95">🚗 Covoit' Andelys</div><div style="font-size:26px;font-weight:900;margin-top:4px">🎟️ Offre partenaire</div>
     <div style="background:#fff;color:#0f172a;border-radius:22px;padding:20px 16px;margin-top:14px;box-shadow:0 10px 26px rgba(0,0,0,.2)">
@@ -2063,7 +2148,7 @@ async function openChat(bid, other){
 }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-(async()=>{ if(configured){ await loadMe(); sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ await loadMe(); setTimeout(newPwSheet,300); } if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){ await loadMe(); refreshNotif(); if(ev==='SIGNED_IN'){ setTimeout(checkCert, 3000); setTimeout(syncPush, 2000); setTimeout(resumeNext, 1200); } } }); await handleReturn(); refreshNotif(); setTimeout(syncPush, 2000); setTimeout(resumeNext, 1200); setInterval(()=>{ if(!document.hidden) refreshNotif(); },20000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshNotif(); }); } render(); maybeWelcome(); if(configured) setTimeout(openLinks, 600); if(configured){ loadFuel(); loadAnnc(); setTimeout(checkCert, 4000); setTimeout(loadFeed, 2500); setInterval(loadFeed, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadFeed(); }); } })();
+(async()=>{ if(configured){ await loadMe(); sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ await loadMe(); setTimeout(newPwSheet,300); } if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){ await loadMe(); refreshNotif(); if(ev==='SIGNED_IN'){ setTimeout(checkCert, 3000); setTimeout(syncPush, 2000); setTimeout(resumeNext, 1200); } } }); await handleReturn(); refreshNotif(); setTimeout(syncPush, 2000); setTimeout(resumeNext, 1200); setInterval(()=>{ if(!document.hidden) refreshNotif(); },20000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshNotif(); }); } render(); maybeWelcome(); if(configured) setTimeout(openLinks, 600); if(configured){ loadFuel(); loadAnnc(); loadMeetPoints(); setTimeout(checkCert, 4000); setTimeout(loadFeed, 2500); setInterval(loadFeed, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadFeed(); }); } })();
 </script>
 </body>
 </html>

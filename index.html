@@ -89,7 +89,7 @@ nav button{position:relative}nav .dot{position:absolute;top:0;left:55%}
   <button data-tab="search" class="on"><span>🔎</span>Rechercher</button>
   <button data-tab="offer"><span>➕</span>Proposer</button>
   <button data-tab="mine"><span>🧾</span>Mes trajets<b class="dot" id="nbadge" style="display:none"></b></button>
-  <button data-tab="profile"><span>👤</span>Profil</button>
+  <button data-tab="profile"><span>👤</span>Profil<b class="dot" id="pbadge" style="display:none"></b></button>
 </nav>
 <div class="bg" id="bg"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
@@ -233,7 +233,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-29c'; let _vChk=0;
+const APP_V='2026-11-29d'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -282,7 +282,7 @@ async function refreshNotif(){
   const el=$('#nbadge'); if(el){el.textContent=n>9?'9+':n; el.style.display=n?'inline-block':'none';}
   const dd=$('#mdd'), dp=$('#mdp'); if(dd){dd.textContent='';dd.style.display=(notif.new_bookings&&mode!=='driver')?'inline-block':'none';}
   if(dp){dp.textContent='';dp.style.display=(notif.responses&&mode!=='passenger')?'inline-block':'none';}
-  return notif;
+  teamUnread(); return notif;
 }
 const STATUS = {pending:'<span class="tag new">⏳ En attente</span>', accepted:'<span class="tag t-ok">✅ Confirmé</span>', refused:'<span class="tag" style="background:#fee2e2;color:#b91c1c">❌ Refusé</span>'};
 const payText = d => { const m=[]; if(d.stripe_ready) m.push('💳 carte bancaire (+ frais de service)'); if(d.paypal_me) m.push('PayPal'); if(d.accepts_cash!==false) m.push('💶 espèces au conducteur');
@@ -560,9 +560,9 @@ async function render(){
         ? `<div class="note">✅ Activé : tes passagers acceptés peuvent te payer par carte. La somme est bloquée sur leur carte à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT}</div>`
         : `<div class="hint">Pour recevoir les paiements par carte, crée ton compte de réception Stripe (pièce d'identité + IBAN, environ 5 minutes). Gratuit pour le conducteur. Tu es payé après chaque trajet : ${PAYOUT_TXT}</div><div class="hint" id="stst"></div><button class="btn" id="stbtn" onclick="stripeOnboard()">Activer le paiement par carte</button>`}</div>
       <div class="card" id="vcard"><h3>🪪 Badge ✓ Vérifié</h3><div class="hint">Chargement…</div></div>
-      ${me?.is_admin?`<div class="card"><h3>🛠️ Administration</h3><div class="hint">Donne ou retire le badge ✓ Vérifié après avoir contrôlé la pièce d'identité, le permis et l'assurance.</div><button class="btn" onclick="openAdmin()">Ouvrir l'administration</button></div>`:''}
+      ${teamCard()}${me?.is_admin?`<div class="card"><h3>🛠️ Administration</h3><div class="hint">Donne ou retire le badge ✓ Vérifié après avoir contrôlé la pièce d'identité, le permis et l'assurance.</div><button class="btn" onclick="openAdmin()">Ouvrir l'administration</button></div>`:''}
       ${infoCard()}<button class="btn sec" onclick="openBug()">🐞 Signaler un problème technique</button>${fbButton()}<button class="btn sec" onclick="logout()">Se déconnecter</button>${legalLinks()}<div style="text-align:center;margin:6px 0 20px"><button class="link" style="color:#b91c1c" onclick="askDeleteAccount()">Supprimer mon compte</button></div>`;
-    $('#pav').onchange=e=>{ if(e.target.files[0]) uploadAvatar(e.target.files[0]); };
+    $('#pav').onchange=e=>{ if(e.target.files[0]) uploadAvatar(e.target.files[0]); }; loadPartnerSpace();
     loadVerifCard(); pushState(); loadAlerts(); loadProgress();
   }
 }
@@ -1131,16 +1131,17 @@ async function reviewVerif(uid,ok,btn){
   const u=(openAdmin._data||[]).find(x=>x.uid===uid); if(ok){ if(u){u.verified=true;u.verified_until=until;} if(uid===user.id){me.verified=true;me.verified_until=until;} }
   toast(ok?'Membre vérifié ✅ Documents supprimés':redo.length?'Document à refaire demandé ✅ Les autres sont gardés':'Demande refusée, documents supprimés'); loadVerifQueue(); $('#aq')?.oninput?.();
 }
-const ADM_TABS=[['home','📈','Accueil'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes'],['part','🤝','Partenaires']];
+const ADM_TABS=[['home','📈','Accueil'],['msg','💬','Messages'],['members','👥','Membres'],['trips','🚗','Trajets'],['dem','🔔','Demandes'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes'],['part','🤝','Partenaires']];
 function admTab(k){ openAdmin._tab=k; document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
   document.querySelectorAll('#adm .admt button').forEach(b=>b.classList.toggle('on',b.dataset.t===k)); const c=$('#adm .admc'); if(c) c.scrollTop=0; }
 function closeAdmin(){ const A=$('#adm'); if(A) A.style.display='none'; document.body.style.overflow=''; closeSheet(); }
 function admCount(k,n){ openAdmin._cnt={...(openAdmin._cnt||{}),[k]:n}; const el=$('#admn-'+k); if(el){ el.textContent=n||''; el.style.display=n?'inline-block':'none'; } drawTodo(); }
 function drawTodo(){ const el=$('#atodo'); if(!el) return; const c=openAdmin._cnt||{};
-  const L=[['badges',c.badges,'demande de badge à vérifier','demandes de badge à vérifier'],['dem',c.dem,'demande de réservation sans réponse du conducteur','demandes de réservation sans réponse du conducteur'],['rep',c.rep,'signalement à traiter','signalements à traiter'],['pay',c.pay,'paiement par carte à décider','paiements par carte à décider'],['match',c.match,'alerte de membre avec un trajet qui correspond','alertes de membres avec un trajet qui correspond'],['part',c.part,'demande de partenariat à traiter','demandes de partenariat à traiter']].filter(x=>x[1]);
+  const L=[['badges',c.badges,'demande de badge à vérifier','demandes de badge à vérifier'],['dem',c.dem,'demande de réservation sans réponse du conducteur','demandes de réservation sans réponse du conducteur'],['rep',c.rep,'signalement à traiter','signalements à traiter'],['pay',c.pay,'paiement par carte à décider','paiements par carte à décider'],['match',c.match,'alerte de membre avec un trajet qui correspond','alertes de membres avec un trajet qui correspond'],['part',c.part,'demande de partenariat à traiter','demandes de partenariat à traiter'],['msg',c.msg,'conversation avec un message non lu','conversations avec un message non lu']].filter(x=>x[1]);
+  const PR=(openAdmin._prem||[]).map(m=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admTab('part');partContact(${m.id})"><span>🔔 <b>Partenaire : ${esc(m.name)}</b>${m.note?` <small style="color:var(--m)">· ${esc(m.note.slice(0,80))}</small>`:''}</span><span>›</span></button>`).join('');
   const R=(openAdmin._rem||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>🔔 <b>Relancer ${esc(r.prenom||'?')}</b>${r.note?` <small style="color:var(--m)">· ${esc(r.note)}</small>`:''}</span><span>›</span></button>`).join('');
   const F=(openAdmin._fia||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>⚠️ <b>${esc(r.prenom||'?')}</b> <small style="color:var(--m)">· ${[r.absences?r.absences+' absence'+(r.absences>1?'s':'')+' signalée'+(r.absences>1?'s':''):'',r.dernieres?r.dernieres+' annulation'+(r.dernieres>1?'s':'')+' de dernière minute':''].filter(Boolean).join(' · ')} (30 j)</small></span><span>›</span></button>`).join('');
-  el.innerHTML=F+R+(L.length?L.map(([k,n,a,b])=>`<button class="meta" style="width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admTab('${k==='match'?'dem':k}')"><span><b style="color:#b45309">${n}</b> ${n>1?b:a}</span><span>›</span></button>`).join(''):((R||F)?'':'<div class="note">Rien à traiter pour l\'instant ✅</div>')); }
+  el.innerHTML=F+R+PR+(L.length?L.map(([k,n,a,b])=>`<button class="meta" style="width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admTab('${k==='match'?'dem':k}')"><span><b style="color:#b45309">${n}</b> ${n>1?b:a}</span><span>›</span></button>`).join(''):((R||F||PR)?'':'<div class="note">Rien à traiter pour l\'instant ✅</div>')); }
 async function openAdmin(refresh){
   let A=$('#adm');
   if(A && A.style.display==='block' && !refresh){ closeSheet(); return; }
@@ -1152,6 +1153,7 @@ async function openAdmin(refresh){
     <div class="admc">
      <section data-t="home"><button class="btn" style="margin:4px 0 12px" onclick="weekPosts()">📅 Posts de la semaine (trajets et demandes)</button><h3>À traiter</h3><div id="atodo"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📈 Statistiques</h3><div id="astats"><div class="hint">Chargement…</div></div></section>
      <section data-t="members"><input id="aq" placeholder="Rechercher un prénom ou un e-mail"><div class="chips" id="afil" style="margin-top:8px"></div><div id="alist"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">🗄️ Comptes supprimés <small style="font-weight:400;color:var(--m)">(gardés 1 an)</small></h3><div id="aarch"><div class="hint">Chargement…</div></div></section>
+     <section data-t="msg"><h3>💬 Messages des membres et partenaires</h3><div id="amsg"><div class="hint">Chargement…</div></div></section>
      <section data-t="trips"><h3>🚗 Trajets à venir</h3><div id="atrips"><div class="hint">Chargement…</div></div></section>
      <section data-t="dem"><h3>🔔 Alertes et demandes</h3><div id="adem"><div class="hint">Chargement…</div></div></section>
      <section data-t="badges"><h3>✓ Demandes de badge</h3><div id="vqueue"><div class="hint">Chargement…</div></div></section>
@@ -1177,7 +1179,7 @@ async function openAdmin(refresh){
       return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}<br><small style="color:var(--m)">${esc(u.email||'')}<br>${sum}</small></span></span>
       ${u.verified?'':`<button class="btn small" onclick="setVerified('${u.uid}',true,this)">✓ Vérifier</button>`}</div>`; }).join(''); };
   openAdmin._rows=()=>{ const ff=(FIL.find(x=>x[0]===fil)||FIL[0])[2]; return (data||[]).filter(ff); };
-  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
+  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadTeamAdmin(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
 }
 
 async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,error}=await sb.rpc('admin_payments');
@@ -1761,11 +1763,140 @@ async function saveGroup(id,btn){ const name=$('#gn').value.trim(); if(!name) re
   btn.disabled=true; const {error}=await sb.rpc('admin_save_group',{p_id:id,p_name:name,p_url:url,p_members:+$('#gm').value||null,p_cities:$('#gc').value.split(',').map(x=>x.trim()).filter(Boolean),p_big:$('#gb').checked,p_status:$('#gs').value,p_limit:+$('#gl').value,p_note:$('#gno').value.trim()});
   if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe enregistré ✅'); await loadGroups(true); drawGroupsTab(); }
 async function delGroup(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_group',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Groupe supprimé'); await loadGroups(true); drawGroupsTab(); }
+// ===== maj53 : tchat « Écrire à l'équipe », espace partenaire, contacts partenaires =====
+const TEAM_DELAY='Réponse sous 24 h, du lundi au vendredi.';
+const waNum = n => { let d=String(n||'').replace(/\D/g,''); if(d.startsWith('00')) d=d.slice(2); else if(d.startsWith('0')) d='33'+d.slice(1); return d; };
+const waLink = (n,txt) => `https://wa.me/${waNum(n)}${txt?'?text='+encodeURIComponent(txt):''}`;
+let TEAM_UNREAD=0, MYP=null;
+async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,error}=await sb.rpc('team_unread'); TEAM_UNREAD=error?0:(data||0); }
+  const b=$('#pbadge'); if(b){ b.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; b.style.display=TEAM_UNREAD?'inline-block':'none'; }
+  const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?` (${TEAM_UNREAD})`:''; } }
+// Fil de discussion (membre ou admin)
+function teamBubbles(L,adminView){ return L.map(m=>{ const mine=adminView?m.admin:!m.admin;
+  return `<div class="msg ${mine?'me':''}">${!mine&&m.admin?'<b style="display:block;font-size:12px">L\'équipe Covoit\' Andelys</b>':''}${esc(m.body)}<small>${new Date(m.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} ${hm(new Date(m.at))}${mine&&m===L[L.length-1]?(m.read?' · ✓✓ Lu':' · ✓ Envoyé'):''}</small></div>`; }).join(''); }
+async function openTeam(){ if(!user) return toast('Connecte-toi pour écrire à l\'équipe'); const P=!!MYP;
+  sheet(`<h2>💬 Écrire à l'équipe</h2><div class="hint">⏱️ ${TEAM_DELAY} ${P?'Pour un échange plus long, écrivez-nous aussi sur WhatsApp.':'Pour une réservation ou un trajet, passe par la conversation avec le conducteur ou le passager.'}</div>
+    <div class="msgs" id="tmsgs"><div class="hint">Chargement…</div></div>
+    <div class="row"><input id="ttx" placeholder="${P?'Votre message':'Ton message'}" maxlength="1000"><button class="btn small" style="flex:none" id="tsend">Envoyer</button></div>
+    <button class="btn sec" onclick="closeSheet()">Fermer</button>`);
+  let n=-1;
+  const load=async()=>{ const {data,error}=await sb.rpc('team_thread'); const box=$('#tmsgs'); if(!box) return;
+    if(error){ box.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } const L=data||[];
+    if(L.length!==n){ n=L.length; box.innerHTML=teamBubbles(L,false)||`<div class="hint">${P?'Une question sur l\'application ? Écrivez-nous ici 👋':'Une question, une idée, un souci ? Écris-nous ici 👋'}</div>`; box.scrollTop=1e6; }
+    teamUnread(); };
+  const send=async()=>{ const body=$('#ttx').value.trim(); if(!body) return; $('#ttx').value=''; $('#tsend').disabled=true;
+    const {error}=await sb.rpc('team_send',{p_body:body}); $('#tsend').disabled=false;
+    if(error){ $('#ttx').value=body; return toast(errMsg(error)+' : ton message est gardé, réessaie'); } load(); };
+  $('#tsend').onclick=send; $('#ttx').onkeydown=e=>{ if(e.key==='Enter') send(); };
+  await load(); clearInterval(chatTimer); chatTimer=setInterval(load,6000); }
+// Espace partenaire (dans l'onglet Profil)
+function teamCard(){ return `<div id="pspace"></div><div class="card" id="tcard"><h3>💬 Une question ?</h3><div class="hint">Écris directement à l'équipe Covoit' Andelys. ${TEAM_DELAY}</div><button class="btn sec" onclick="openTeam()">💬 Écrire à l'équipe<b id="tbadge"></b></button></div>`; }
+function partnerPreview(x){ return `<div class="card" style="margin:8px 0;padding:12px"><b>${esc(x.name)}</b><br><small style="color:var(--m)">📍 ${esc(x.addr||'')}${x.cities?.length?', '+esc(x.cities[0]):''}</small>${x.offer?`<div class="note" style="margin:8px 0 0">☕ <b>${esc(x.offer)}</b>${x.offer_from?' dès '+esc(x.offer_from):''}<br><small>Pour le conducteur et les passagers d'un covoiturage qui part de chez eux, le jour du trajet : le coupon apparaît dans « Mes trajets » ou « Mes réservations ».</small></div>`:''}</div>`; }
+async function loadPartnerSpace(){ if(!user) return; const {data,error}=await sb.rpc('my_partner'); MYP=error?null:data; const el=$('#pspace'); if(!el) return;
+  if(!MYP){ el.innerHTML=''; return; } const p=MYP, pl=(n,s,pp)=>`${n} ${n>1?pp:s}`;
+  const tc=$('#tcard'); if(tc) tc.style.display='none';
+  el.innerHTML=`<div class="card" style="border:2px solid #14b8a6"><h3>🤝 Espace partenaire</h3><div class="hint" style="margin-top:0"><b>${esc(p.name)}</b>${p.active?'':' · ⏸️ actuellement en pause'}</div>
+    ${p.wa?`<a class="btn" style="background:#25d366" href="${waLink(p.wa)}" target="_blank" rel="noopener">🟢 Écrire à Covoit' Andelys sur WhatsApp</a>`:''}
+    <h3 style="margin-top:14px">📊 Ce mois-ci</h3>
+    <div class="meta" style="display:block">🚗 <b>${pl(p.trips_month,'trajet parti','trajets partis')}</b> de votre point de rendez-vous${p.trips_next?`<br><small>📅 ${pl(p.trips_next,'trajet prévu','trajets prévus')} prochainement</small>`:''}</div>
+    ${p.offer?`<div class="meta" style="display:block">☕ Votre offre affichée <b>${p.offer_views} fois</b> aux membres</div>`:''}
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">👀 Votre fiche telle que les membres la voient</summary>${partnerPreview(p)}</details>
+    <div class="hint">Pour modifier votre fiche${p.offer?' ou votre offre':''}, écrivez-nous ${p.wa?'sur WhatsApp':'ci-dessous'}.</div>
+    <button class="link" style="margin-top:6px" onclick="openTeam()">💬 Une question sur l'application ? Écrivez-nous ici<b id="tbadge"></b></button></div>`; teamUnread(); }
+
+// ===== Admin : messages =====
+let TTH=[];
+async function loadTeamAdmin(){ const el=$('#amsg'); if(!el) return; const {data,error}=await sb.rpc('admin_threads');
+  if(error){ el.innerHTML='<div class="hint">Installe la mise à jour SQL maj53 pour lire les messages ici.</div>'; return; }
+  TTH=data||[]; admCount('msg',TTH.filter(t=>t.unread>0).length); drawTeamAdmin(); }
+function drawTeamAdmin(){ const el=$('#amsg'); if(!el) return;
+  el.innerHTML=`<div class="hint">Les membres et les partenaires t'écrivent depuis Profil → 💬 Écrire à l'équipe. Tu peux aussi lancer une conversation depuis la fiche d'un membre. Tes réponses s'affichent au nom de « L'équipe Covoit' Andelys ».</div>`
+   +(TTH.map(t=>`<button class="meta" style="width:100%;text-align:left;cursor:pointer;background:${t.unread?'#eff6ff':'#fff'};border:1px solid ${t.unread?'#bfdbfe':'#e5e7eb'};border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openAdmThread('${t.uid}','${jsq(t.prenom||'')}','${jsq(t.shop||'')}')">
+     <span style="display:flex;align-items:center">${av(t.prenom,t.avatar)}<span><b>${esc(t.prenom||'?')}</b>${t.shop?` <span class="tag">🤝 ${esc(t.shop)}</span>`:''}${t.unread?` <span class="tag" style="background:#2563eb;color:#fff">${t.unread} nouveau${t.unread>1?'x':''}</span>`:''}<br><small style="color:var(--m)">${t.last_admin?'Toi : ':''}${esc((t.last||'').slice(0,70))} · ${fdt(t.at)}</small></span></span><span>›</span></button>`).join('')||'<div class="hint">Aucune conversation pour l\'instant.</div>'); }
+async function openAdmThread(uid,name,shop){
+  sheet(`<h2>💬 ${esc(name||'Membre')}${shop?` <small style="font-weight:400">· 🤝 ${esc(shop)}</small>`:''}</h2><div class="hint">Ta réponse part au nom de « L'équipe Covoit' Andelys », avec une notification (ou un e-mail s'il n'a pas activé les notifications).${shop?' Partenaire : vouvoiement.':''}</div>
+    <div class="msgs" id="amsgs"><div class="hint">Chargement…</div></div>
+    <div class="row"><input id="atx" placeholder="Ta réponse" maxlength="1000"><button class="btn small" style="flex:none" id="asend">Envoyer</button></div>
+    <button class="btn sec" onclick="openHistory('${uid}','${jsq(name||'')}')">👤 Voir sa fiche</button><button class="btn sec" onclick="closeSheet();loadTeamAdmin()">← Retour</button>`);
+  let n=-1;
+  const load=async()=>{ const {data,error}=await sb.rpc('admin_thread',{p_user:uid}); const box=$('#amsgs'); if(!box) return;
+    if(error){ box.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } const L=data||[];
+    if(L.length!==n){ n=L.length; box.innerHTML=teamBubbles(L,true)||'<div class="hint">Pas encore de message. Écris le premier 👋</div>'; box.scrollTop=1e6; } };
+  const send=async()=>{ const body=$('#atx').value.trim(); if(!body) return; $('#atx').value=''; $('#asend').disabled=true;
+    const {error}=await sb.rpc('admin_team_send',{p_user:uid,p_body:body}); $('#asend').disabled=false;
+    if(error){ $('#atx').value=body; return toast(errMsg(error)); } load(); };
+  $('#asend').onclick=send; $('#atx').onkeydown=e=>{ if(e.key==='Enter') send(); };
+  await load(); clearInterval(chatTimer); chatTimer=setInterval(load,6000); }
+
+// ===== Admin : contacts partenaires =====
+let WA_NUM='';
+function partContactHtml(m){ if(!m.partner) return ''; const due=m.remind_on&&m.remind_on<=today();
+  const tel=m.phone?esc(m.phone.replace(/[^\d+]/g,'')):'';
+  return `<div class="hint" style="margin:6px 0 0">${[m.contact&&'👤 '+esc(m.contact),m.phone&&'📞 '+esc(m.phone),m.email&&'✉️ '+esc(m.email)].filter(Boolean).join(' · ')||'Aucun contact : touche « Contact, note, rappel »'}<br>${m.uid?`✅ Compte relié${m.linked_name?' : '+esc(m.linked_name):''}`:'⚪ Pas de compte partenaire'}</div>
+    ${m.note?`<div class="note" style="margin:6px 0 0;white-space:pre-wrap">🗒️ ${esc(m.note)}</div>`:''}${m.remind_on?`<div class="hint" style="margin:4px 0 0;${due?'color:#b91c1c;font-weight:700':''}">🔔 Rappel le ${fdate(m.remind_on)}${due?' : à faire':''}</div>`:''}
+    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">${m.phone?`<a class="btn small sec" href="tel:${tel}">📞 Appeler</a><a class="btn small sec" href="sms:${tel}">💬 SMS</a><a class="btn small sec" href="${waLink(m.phone)}" target="_blank" rel="noopener">🟢 WhatsApp</a>`:''}<button class="btn small sec" onclick="partMail(${m.id})">✉️ E-mail</button>${m.uid?`<button class="btn small sec" onclick="openAdmThread('${m.uid}','${jsq(m.linked_name||'')}','${jsq(m.name)}')">💬 Tchat</button>`:''}<button class="btn small sec" onclick="partContact(${m.id})">🗒️ Contact, note, rappel</button></div>`; }
+function partContact(id){ const m=MPA.find(x=>x.id===id); if(!m) return;
+  sheet(`<h2>🗒️ ${esc(m.name)}</h2>
+    <label>Nom du contact</label><input id="pc_c" maxlength="80" value="${esc(m.contact||'')}" placeholder="Ex : Laura (gérante)">
+    <div class="row"><div><label>Téléphone</label><input id="pc_p" type="tel" maxlength="30" value="${esc(m.phone||'')}"></div><div><label>E-mail</label><input id="pc_e" type="email" maxlength="120" value="${esc(m.email||'')}"></div></div>
+    <div class="hint">S'il crée son compte avec cet e-mail, son espace partenaire s'active tout seul.</div>
+    <label>Note privée <small style="color:var(--m)">(visible par toi seul)</small></label><textarea id="pc_n" rows="3" maxlength="2000" placeholder="Ex : préfère être appelé le matin avant 10 h">${esc(m.note||'')}</textarea>
+    <label>Date de rappel</label><input id="pc_r" type="date" value="${esc(m.remind_on||'')}"><div class="hint">Ce jour-là, le partenaire apparaît dans « À traiter » avec ta note. Laisse vide si pas de rappel.</div>
+    <button class="btn" style="margin-top:10px" onclick="savePartContact(${id},this)">Enregistrer</button>
+    <h3 style="margin-top:16px">👤 Compte partenaire</h3>${m.uid?`<div class="note">✅ Relié au compte de <b>${esc(m.linked_name||'?')}</b></div><button class="btn small sec" onclick="linkPart(${id},'',this)">Délier ce compte</button>`
+      :`<div class="hint">Pas encore de compte relié. S'il s'est inscrit avec une autre adresse, indique-la ici :</div><input id="pc_l" type="email" maxlength="120" placeholder="adresse de son compte"><button class="btn small sec" style="margin-top:6px" onclick="linkPart(${id},$('#pc_l').value,this)">🔗 Lier ce compte</button>`}
+    <button class="btn sec" style="margin-top:12px" onclick="closeSheet()">Retour</button>`); }
+async function savePartContact(id,btn){ const e=$('#pc_e').value.trim(); if(e&&!/^\S+@\S+\.\S+$/.test(e)) return toast('Adresse e-mail incorrecte');
+  btn.disabled=true; const {error}=await sb.rpc('admin_save_partner_contact',{p_id:id,p_contact:$('#pc_c').value,p_phone:$('#pc_p').value,p_email:e,p_note:$('#pc_n').value,p_remind:$('#pc_r').value||null});
+  if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Fiche enregistrée ✅'); loadPartAdmin(); }
+async function linkPart(id,mail,btn){ btn.disabled=true; const {data,error}=await sb.rpc('admin_link_partner',{p_id:id,p_email:(mail||'').trim()});
+  if(error){ btn.disabled=false; return toast(errMsg(error)); } toast(mail?`Compte relié${data?' : '+data:''} ✅`:'Compte délié'); await loadPartAdmin(); partContact(id); }
+async function saveWa(btn){ btn.disabled=true; const {error}=await sb.rpc('admin_set_setting',{p_key:'wa_number',p_value:$('#wa_n').value}); btn.disabled=false;
+  if(error) return toast(errMsg(error)); WA_NUM=$('#wa_n').value.trim(); toast('Numéro enregistré ✅'); }
+// Modèles d'e-mails partenaires (vouvoiement)
+const MOIS=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function partMailTpl(m,k){ const hi=`Bonjour${m.contact?' '+m.contact.split(/[ (]/)[0]:''},`, wa=WA_NUM, foot=`L'équipe Covoit' Andelys${wa?`\nWhatsApp : ${wa}`:''}`;
+  if(k==='bienvenue') return {s:'Bienvenue parmi les partenaires Covoit\' Andelys 🤝', b:`${hi}
+
+Merci d'avoir rejoint Covoit' Andelys ! ${m.name} fait désormais partie de nos partenaires : vous apparaissez dans l'application comme point de rendez-vous pour les covoitureurs, et dans le bandeau « 🤝 Ils nous font confiance » que voient tous nos visiteurs et membres.
+Des covoitureurs pourront vous attendre devant votre établissement : n'hésitez pas à prévenir votre équipe.
+
+📱 Votre contact Covoit' Andelys
+${wa?`WhatsApp : ${wa}\n`:''}E-mail : covoitandelys@gmail.com
+${wa?'N\'hésitez pas à enregistrer ce numéro : c\'est le plus simple pour nous joindre, pour toute question.\n':''}
+Pourquoi créer votre compte partenaire ?
+📊 Vos chiffres chaque mois : le nombre de trajets passés par votre point de rendez-vous${m.offer?', et le nombre de fois où votre offre a été affichée aux membres':''}.
+👀 Votre fiche telle que les membres la voient.
+💬 Une question sur l'application ? Écrivez-nous directement depuis votre espace.
+🔔 Les nouveautés en avant-première.
+
+👉 Créez votre compte sur https://covoit-andelys.fr avec l'adresse e-mail à laquelle vous recevez ce message : votre espace partenaire s'activera automatiquement, dans la rubrique « Profil ».
+
+À très bientôt !
+L'équipe Covoit' Andelys`};
+  if(k==='bilan'){ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1); const mo=MOIS[d.getMonth()], n=+m.trips_prev||0, v=+m.coupons_prev||0;
+    return {s:`Votre bilan Covoit' Andelys – ${mo}`, b:`${hi}
+
+Voici le bilan ${/^[aeiouéà]/.test(mo)?'d\'':'de '}${mo} pour ${m.name} :
+🚗 ${n?`${n} trajet${n>1?'s':''} de covoiturage ${n>1?'sont partis':'est parti'} de votre point de rendez-vous.`:'Pas encore de trajet parti de chez vous ce mois-là : nous continuons à faire connaître votre point de rendez-vous.'}
+${m.offer?`☕ Votre offre « ${m.offer} » a été affichée ${v} fois aux membres.\n`:''}
+Merci de faire vivre le covoiturage local avec nous.
+Pour suivre vos chiffres en direct, créez votre compte sur https://covoit-andelys.fr avec cette adresse e-mail.
+
+${foot}`}; }
+  return {s:'Covoit\' Andelys', b:`${hi}\n\n\n\n${foot}`}; }
+function partMail(id){ const m=MPA.find(x=>x.id===id); if(!m) return;
+  if(!m.email) return toast('Ajoute d\'abord son e-mail : bouton « Contact, note, rappel »');
+  const opt=(k,e,l,d)=>{ const t=partMailTpl(m,k); return `<a class="role" style="text-decoration:none;color:inherit" href="mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(t.s)}&body=${encodeURIComponent(t.b)}"><span class="e">${e}</span><span><b>${l}</b><small>${d}</small></span></a>`; };
+  sheet(`<h2>✉️ Écrire à ${esc(m.name)}</h2><div class="hint">${esc(m.email)}</div>
+    <div class="roles">${opt('bienvenue','🤝','Mail de bienvenue','Contact WhatsApp, avantages du compte partenaire')}${m.uid?'':opt('bilan','📊','Bilan du mois dernier','Ses chiffres, pour les partenaires sans compte')}${opt('libre','✍️','Message libre','Bonjour + signature')}</div>
+    ${WA_NUM?'':'<div class="note warn">⚠️ Le numéro WhatsApp Covoit\' Andelys n\'est pas encore enregistré (en haut de l\'onglet Partenaires) : il manquera dans les e-mails.</div>'}
+    <div class="hint">L'e-mail s'ouvre prêt à envoyer. Relis-le, puis envoie-le depuis covoitandelys@gmail.com.</div><button class="btn sec" onclick="closeSheet()">Retour</button>`); }
 let MPA=[], PRQ=[], MPF='part';
 const PRS={new:'🆕 Nouvelle',contacted:'📞 Contacté',accepted:'✅ Accepté',refused:'❌ Refusé'};
-async function loadPartAdmin(){ const [a,b]=await Promise.all([sb.rpc('admin_meetpoints'),sb.rpc('admin_partner_requests')]);
+async function loadPartAdmin(){ const [a,b,w]=await Promise.all([sb.rpc('admin_meetpoints'),sb.rpc('admin_partner_requests'),sb.rpc('admin_get_setting',{p_key:'wa_number'})]); WA_NUM=w.error?'':(w.data||'');
   const e1=$('#amp'), e2=$('#apreq'); if(a.error||b.error){ const m='<div class="hint">Installe la mise à jour SQL maj52 pour gérer les partenaires ici.</div>'; if(e1) e1.innerHTML=m; if(e2) e2.innerHTML=''; return; }
-  MPA=a.data||[]; PRQ=b.data||[]; admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); drawMeetAdmin(); }
+  MPA=a.data||[]; PRQ=b.data||[]; openAdmin._prem=MPA.filter(m=>m.partner&&m.remind_on&&m.remind_on<=today()); admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); drawMeetAdmin(); }
 function drawPartReq(){ const el=$('#apreq'); if(!el) return;
   el.innerHTML=PRQ.length?PRQ.map(r=>`<div class="card" style="margin:8px 0;padding:12px${r.status==='new'?';border:2px solid #f59e0b':''}"><b>${esc(r.shop)}</b> <small style="color:var(--m)">· ${esc(r.kind||'')} · ${fdate(r.created_at)}</small>
       <div class="hint" style="margin:4px 0 0">📍 ${esc([r.addr,r.city].filter(Boolean).join(', ')||'–')}<br>👤 ${esc(r.contact||'')} ${r.phone?`· <a href="tel:${esc(r.phone)}">📞 ${esc(r.phone)}</a>`:''} ${r.email?`· <a href="mailto:${esc(r.email)}">✉️ ${esc(r.email)}</a>`:''}
@@ -1774,13 +1905,13 @@ function drawPartReq(){ const el=$('#apreq'); if(!el) return;
       ${r.status!=='refused'?`<button class="btn small sec" style="margin-top:8px" onclick="acceptPrq(${r.id})">✅ Accepter → créer le partenaire</button>`:''}</div>`).join(''):'<div class="hint">Aucune demande pour l\'instant. Le formulaire est accessible depuis le bandeau « Ils nous font confiance ».</div>'; }
 async function setPrq(id,st){ const {error}=await sb.rpc('admin_set_request_status',{p_id:id,p_status:st}); if(error) return toast(errMsg(error)); const r=PRQ.find(x=>x.id===id); if(r) r.status=st; admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); }
 function acceptPrq(id){ const r=PRQ.find(x=>x.id===id); if(!r) return; window._prqAcc=id;
-  editMeet(null,{name:r.shop,addr:r.addr||'',cities:r.city?[r.city]:[],partner:true,park:!!r.parking,offer:[...(r.offer_ideas||[]),r.offer_text].filter(Boolean).join(' · ').slice(0,80),offer_from:''}); }
+  window._prqC={contact:r.contact,phone:r.phone,email:r.email}; editMeet(null,{name:r.shop,addr:r.addr||'',cities:r.city?[r.city]:[],partner:true,park:!!r.parking,offer:[...(r.offer_ideas||[]),r.offer_text].filter(Boolean).join(' · ').slice(0,80),offer_from:''}); }
 function drawMeetAdmin(){ const el=$('#amp'); if(!el) return; const F={part:['Partenaires',m=>m.partner&&m.active],all:['Tous les points',m=>m.active],off:['En pause',m=>!m.active]};
   const L=MPA.filter(F[MPF][1]);
-  el.innerHTML=`<button class="btn small" onclick="editMeet()">➕ Ajouter un lieu</button><div class="chips" style="margin:10px 0">${Object.entries(F).map(([k,[l,f]])=>`<button class="chip ${k===MPF?'on':''}" onclick="MPF='${k}';drawMeetAdmin()">${l} (${MPA.filter(f).length})</button>`).join('')}</div>`
+  el.innerHTML=`<div class="card" style="margin:0 0 12px;padding:12px;background:#f0fdf4"><b>📱 Numéro WhatsApp Covoit' Andelys</b><div class="hint" style="margin:4px 0">Affiché dans l'Espace partenaire et dans les e-mails aux partenaires. Jamais montré aux membres.</div><div class="row"><input id="wa_n" type="tel" maxlength="30" value="${esc(WA_NUM)}" placeholder="06 12 34 56 78"><button class="btn small" style="flex:none" onclick="saveWa(this)">Enregistrer</button></div><div class="hint" style="margin:4px 0 0">Boutons 🟢 WhatsApp des fiches : si ton téléphone te demande, choisis <b>WhatsApp Business</b>.</div></div><button class="btn small" onclick="editMeet()">➕ Ajouter un lieu</button><div class="chips" style="margin:10px 0">${Object.entries(F).map(([k,[l,f]])=>`<button class="chip ${k===MPF?'on':''}" onclick="MPF='${k}';drawMeetAdmin()">${l} (${MPA.filter(f).length})</button>`).join('')}</div>`
     +(L.map(m=>`<div class="card" style="margin:8px 0;padding:12px"><b>${m.partner?'🤝 ':m.park?'🅿️ ':'📍 '}${esc(m.name)}</b>${m.active?'':' <span class="tag">⏸️ en pause</span>'}<br><small style="color:var(--m)">${esc(m.addr||'')} · ${(m.cities||[]).map(esc).join(', ')}</small>
       ${m.offer?`<div class="hint" style="margin:4px 0 0">☕ ${esc(m.offer)}${m.offer_from?' dès '+esc(m.offer_from):''}</div>`:''}
-      <div class="hint" style="margin:6px 0 0">📊 Ce mois-ci : <b>${m.trips_month}</b> trajet${m.trips_month>1?'s':''} partis d'ici${m.offer?` · <b>${m.coupons_month}</b> coupon${m.coupons_month>1?'s':''} affiché${m.coupons_month>1?'s':''}`:''} · ${m.trips_next} à venir</div>
+      ${partContactHtml(m)}<div class="hint" style="margin:6px 0 0">📊 Ce mois-ci : <b>${m.trips_month}</b> trajet${m.trips_month>1?'s':''} partis d'ici${m.offer?` · <b>${m.coupons_month}</b> coupon${m.coupons_month>1?'s':''} affiché${m.coupons_month>1?'s':''}`:''} · ${m.trips_next} à venir</div>
       <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="btn small sec" onclick="editMeet(${m.id})">✏️ Modifier</button><button class="btn small sec" onclick="toggleMeet(${m.id},${!m.active})">${m.active?'⏸️ Mettre en pause':'▶️ Réactiver'}</button></div></div>`).join('')||'<div class="hint">Aucun lieu dans cette liste.</div>'); }
 function editMeet(id,pre){ const m=id?MPA.find(x=>x.id===id):{name:'',addr:'',geo:'',cities:['Les Andelys'],lat:'',lng:'',partner:true,park:false,offer:'',offer_from:'',...(pre||{})}; window._mpPos=m.lat?{lat:m.lat,lng:m.lng}:null;
   sheet(`<h2>${id?'✏️ Modifier le lieu':'➕ Nouveau lieu'}</h2>
@@ -1799,9 +1930,10 @@ async function geoMeet(btn){ const q=[$('#mp_a').value.trim(),($('#mp_c').value.
     if(!f) throw 0; const [lng,lat]=f.geometry.coordinates; window._mpPos={lat,lng}; $('#mp_pos').innerHTML=`✅ ${esc(f.properties.label)}`; }catch(e){ $('#mp_pos').textContent='Adresse introuvable : vérifie l\'orthographe et la ville'; } btn.disabled=false; }
 async function saveMeet(id,btn){ const n=$('#mp_n').value.trim(); if(!n) return toast('Donne un nom au lieu'); const P=window._mpPos; if(!P) return toast('Touche « Trouver la position »');
   btn.disabled=true; const cities=$('#mp_c').value.split(',').map(x=>x.trim()).filter(Boolean);
-  const {error}=await sb.rpc('admin_save_meetpoint',{p_id:id,p_name:n,p_addr:$('#mp_a').value.trim(),p_geo:[$('#mp_a').value.trim(),cities[0]||''].filter(Boolean).join(' '),p_cities:cities,p_lat:P.lat,p_lng:P.lng,p_partner:$('#mp_p').checked,p_park:$('#mp_k').checked,p_offer:$('#mp_o').value.trim(),p_offer_from:$('#mp_f').value.trim()});
+  const {data:newId,error}=await sb.rpc('admin_save_meetpoint',{p_id:id,p_name:n,p_addr:$('#mp_a').value.trim(),p_geo:[$('#mp_a').value.trim(),cities[0]||''].filter(Boolean).join(' '),p_cities:cities,p_lat:P.lat,p_lng:P.lng,p_partner:$('#mp_p').checked,p_park:$('#mp_k').checked,p_offer:$('#mp_o').value.trim(),p_offer_from:$('#mp_f').value.trim()});
   if(error){ btn.disabled=false; return toast(errMsg(error)); }
-  if(window._prqAcc){ await sb.rpc('admin_set_request_status',{p_id:window._prqAcc,p_status:'accepted'}); window._prqAcc=null; }
+  if(window._prqAcc){ await sb.rpc('admin_set_request_status',{p_id:window._prqAcc,p_status:'accepted'}); window._prqAcc=null;
+    const C=window._prqC; window._prqC=null; if(C&&newId) await sb.rpc('admin_save_partner_contact',{p_id:newId,p_contact:C.contact||'',p_phone:C.phone||'',p_email:C.email||'',p_note:'',p_remind:null}); }
   closeSheet(); toast('Lieu enregistré ✅'); await loadPartAdmin(); loadMeetPoints(); }
 async function toggleMeet(id,on){ const {error}=await sb.rpc('admin_set_meetpoint_active',{p_id:id,p_active:on}); if(error) return toast(errMsg(error)); toast(on?'Lieu réactivé':'Lieu mis en pause'); await loadPartAdmin(); loadMeetPoints(); }
 async function delMeet(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_meetpoint',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Lieu supprimé'); await loadPartAdmin(); loadMeetPoints(); }
@@ -1866,7 +1998,7 @@ async function loadFia(uid){ const {data:d,error}=await sb.rpc('admin_reliabilit
    (A.length?'<b style="display:block;margin-top:8px">❌ Annulations</b>'+A.map(a=>`<div class="meta"><span>${a.type==='trip'?'🚗 Trajet supprimé':'🎫 Réservation annulée'} le ${fdate(a.le)}${a.derniere_minute?' <span class="tag" style="background:#fee2e2;color:#b91c1c">⏱️ &lt; 2 h avant</span>':''}<br><small>${a.motif?'Motif : '+esc(a.motif):'<i>Sans motif</i>'}</small></span></div>`).join(''):'')||'<div class="hint">Aucune annulation ni absence ✅</div>'; }
 async function openHistory(uid,name){ const u=(openAdmin._data||[]).find(x=>x.uid===uid), nm=jsq(name||''), ms=u&&mailStats[uid];
   const info=u?`<div class="hint">${esc(u.email||'')}${u.car_model?' · 🚗 '+esc(u.car_model):''}<br>${u.verified?`<span class="tag t-ok" style="margin:0">✓ Vérifié${u.verified_until?' jusqu\'au '+fdate(u.verified_until):''}</span>`:'<span class="tag" style="margin:0">non vérifié</span>'}${u.verif_pending?'<span class="tag">📄 badge demandé</span>':''}${u.stripe_ready?'<span class="tag t-ok">🪪 identité vérifiée</span>':''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫 Bloqué</span>':''}<br>🗓️ inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}${ms?` · 📧 ${ms.n} e-mail${ms.n>1?'s':''}, dernier le ${new Date(ms.last_at).toLocaleDateString('fr-FR')}`:''}</div>`:'';
-  const acts=u?`<div class="chips" style="margin-top:14px">${u.email?`<button class="btn small" onclick="mailMember('${uid}')">✉️ Écrire</button>`:''}<button class="btn small ${u.verified?'sec':''}" onclick="setVerified('${uid}',${!u.verified},this)">${u.verified?'Retirer le badge':'✓ Vérifier'}</button><button class="btn small sec" onclick="admEditProfile('${uid}','${nm}')">✏️ Profil</button>${uid===user.id?'':`<button class="btn small sec" onclick="askBlock('${uid}','${nm}',${!u.blocked})">${u.blocked?'🔓 Débloquer':'🚫 Bloquer'}</button><button class="btn small sec" onclick="askDeleteUser('${uid}','${nm}')">🗑️ Supprimer</button>`}</div>`:'';
+  const acts=u?`<div class="chips" style="margin-top:14px"><button class="btn small" onclick="openAdmThread('${uid}','${nm}','')">💬 Tchat</button>${u.email?`<button class="btn small" onclick="mailMember('${uid}')">✉️ E-mail</button>`:''}<button class="btn small ${u.verified?'sec':''}" onclick="setVerified('${uid}',${!u.verified},this)">${u.verified?'Retirer le badge':'✓ Vérifier'}</button><button class="btn small sec" onclick="admEditProfile('${uid}','${nm}')">✏️ Profil</button>${uid===user.id?'':`<button class="btn small sec" onclick="askBlock('${uid}','${nm}',${!u.blocked})">${u.blocked?'🔓 Débloquer':'🚫 Bloquer'}</button><button class="btn small sec" onclick="askDeleteUser('${uid}','${nm}')">🗑️ Supprimer</button>`}</div>`:'';
   sheet(`<h2>👤 ${esc(name||'Ce membre')}</h2>${info}<div class="hint" id="hsex"></div><div id="hact"><div class="hint">Chargement…</div></div>
     <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">📨 Derniers messages reçus</summary><div id="hmsg"><div class="hint">Chargement…</div></div></details>
     <details style="margin-top:4px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">📜 Historique complet</summary><div id="hbox"><div class="hint">Chargement…</div></div></details>

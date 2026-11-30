@@ -83,7 +83,7 @@ nav button{position:relative}nav .dot{position:absolute;top:0;left:55%}
 <div class="app">
   <header><h1>🚗 Covoit' Andelys</h1><p>Covoiturage courte distance – Les Andelys &amp; alentours</p>
     <div class="mode"><button data-mode="passenger" onclick="setMode('passenger')">🧍 Passager<b class="dot" id="mdp" style="display:none"></b></button><button data-mode="driver" onclick="setMode('driver')">🚗 Conducteur<b class="dot" id="mdd" style="display:none"></b></button></div></header>
-  <div id="annc"></div>
+  <div id="tbar"></div><div id="annc"></div>
   <main id="view"><div class="empty">Chargement…</div></main>
 </div>
 <nav>
@@ -234,7 +234,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-30g'; let _vChk=0;
+const APP_V='2026-11-30h'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -819,6 +819,7 @@ async function resumeNext(){ let n=null; try{ n=JSON.parse(localStorage.getItem(
   if(!n || !user) return; try{ localStorage.removeItem('covoit_next'); }catch(_){}
   if(Date.now()-(n.at||0) > 3*864e5) return;
   if(n.type==='alert') return openAlert();
+  if(n.type==='chat'){ tab='profile'; render(); return openTeam(); }
   if(n.type==='trip'){ let t=tripsCache.find(x=>x.id===n.id);
     if(!t){ const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',n.id).maybeSingle();
       if(!data || new Date(data.depart_at)<new Date()) return toast('Le trajet que tu avais choisi n\'est plus disponible'); tripsCache.push(data); }
@@ -886,6 +887,7 @@ async function shareWithImage(o,txt,url){ const full=txt+'\n'+url; let copied=fa
   if(copied) toast('Lien copié ✅ Colle-le dans Facebook ou un message');
   else sheet(`<h2>🔗 Partager</h2><textarea rows="4" style="width:100%">${esc(full)}</textarea><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 async function openLinks(){ const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
+  if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } setNext({type:'chat'}); toast('Connecte-toi pour lire le message de l\'équipe'); tab='profile'; return render(); }
   if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
   if(!t&&!de&&!ve&&!ad){ if(sr) history.replaceState(null,'',location.pathname); return; } history.replaceState(null,'',location.pathname);
   if(t){ const tr=await getTrip(t); if(!tr||new Date(tr.depart_at)<new Date()) return toast('Ce trajet n\'est plus disponible'); tab='search'; render(); openTrip(t); return; }
@@ -1822,6 +1824,7 @@ const waNum = n => { let d=String(n||'').replace(/\D/g,''); if(d.startsWith('00'
 const waLink = (n,txt) => `https://wa.me/${waNum(n)}${txt?'?text='+encodeURIComponent(txt):''}`;
 let TEAM_UNREAD=0, MYP=null;
 async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,error}=await sb.rpc('team_unread'); TEAM_UNREAD=error?0:(data||0); }
+  const tb=$('#tbar'); if(tb) tb.innerHTML=TEAM_UNREAD?`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;padding-right:14px" onclick="openTeam()">💬 <span style="font-weight:800">Tu as ${TEAM_UNREAD>1?TEAM_UNREAD+' messages':'un message'} de l'équipe Covoit' Andelys</span> <span style="white-space:nowrap;text-decoration:underline">→ Lire</span></button>`:'';
   const b=$('#pbadge'); if(b){ b.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; b.style.display=TEAM_UNREAD?'inline-block':'none'; }
   const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?` (${TEAM_UNREAD})`:''; } }
 // Fil de discussion (membre ou admin)
@@ -2184,7 +2187,7 @@ function couponSheet(id){ const c=_cp[id]; if(!c) return; const t=c.t, x=offerOf
     <div style="font-weight:800;opacity:.95">🚗 Covoit' Andelys</div><div style="font-size:26px;font-weight:900;margin-top:4px">🎟️ Offre partenaire</div>
     <div style="background:#fff;color:#0f172a;border-radius:22px;padding:20px 16px;margin-top:14px;box-shadow:0 10px 26px rgba(0,0,0,.2)">
       <div style="font-weight:800;color:#0f766e">🥐 ${esc(x.name)}</div>
-      <div style="font-size:28px;font-weight:900;line-height:1.15;margin:6px 0 2px">☕ ${esc(x.offer)}</div>
+      <div style="font-size:28px;font-weight:900;line-height:1.15;margin:6px 0 2px">☕ ${esc(x.offer).replace(/ (€|%)/g,'\u00a0$1')}</div>
       <div style="border-top:2px dashed #cbd5e1;margin:16px -16px"></div>
       <div style="font-size:36px;font-weight:900">${esc(me?.first_name||'')}</div>
       <div style="font-size:21px;font-weight:800;color:#0f766e">${dateTxt(new Date()).replace(/^./,m=>m.toUpperCase())}</div>

@@ -233,7 +233,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-11-30a'; let _vChk=0;
+const APP_V='2026-11-30c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1720,9 +1720,9 @@ function pstripHtml(){ const P=partners(); if(!P.length) return ''; const x=P[PS
 function partnerStrip(){ const el=$('#pstrip'); if(el) el.innerHTML=pstripHtml(); if(!PST) PST=setInterval(()=>{ const b=$('#psb'); if(!b||partners().length<2) return; b.style.opacity=0; setTimeout(()=>{ PSI++; const e=$('#pstrip'); if(e) e.innerHTML=pstripHtml(); },350); },5000); }
 const FOUNDER_TAG='<span class="tag" style="background:#fef3c7;color:#92400e">⭐ Partenaire fondateur</span>';
 function pclick(id,k){ if(id) sb.rpc('log_partner_click',{p_meet:id,p_kind:k,p_vid:VID}); }
-function pLinks(x){ const L=[['fb','📘 Facebook'],['ig','📸 Instagram'],['web','🌐 Site']].filter(([k])=>x[k]);
-  return L.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${L.map(([k,l])=>`<a class="btn small sec" style="width:auto;margin:0" href="${esc(x[k])}" target="_blank" rel="noopener" onclick="pclick(${x.id||0},'${k}')">${l}</a>`).join('')}</div>`:''; }
-function pCard(x){ const of=x.offerFrom||x.offer_from; return `<div class="card" style="margin:8px 0;padding:12px"><b>${esc(x.name)}</b>${x.founder?' '+FOUNDER_TAG:''}<br><small style="color:var(--m)">📍 ${esc(x.addr||'')}${x.cities?.length?', '+esc(x.cities[0]):''}</small>${x.offer?`<div class="note" style="margin:8px 0 0">☕ <b>${esc(x.offer)}</b>${of?' dès '+esc(of):''}<br><small>Pour le conducteur et les passagers d'un covoiturage qui part de chez eux, le jour du trajet : le coupon apparaît dans « Mes trajets » ou « Mes réservations ».</small></div>`:''}${pLinks(x)}</div>`; }
+function pLinks(x,go){ const L=[['fb','📘 Facebook'],['ig','📸 Instagram'],['web','🌐 Site']].filter(([k])=>x[k]);
+  return (go&&x.lat&&x.lng?goLinks({meet_lat:x.lat,meet_lng:x.lng}):'')+(L.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${L.map(([k,l])=>`<a class="btn small sec" style="width:auto;margin:0" href="${esc(x[k])}" target="_blank" rel="noopener" onclick="pclick(${x.id||0},'${k}')">${l}</a>`).join('')}</div>`:''); }
+function pCard(x){ const of=x.offerFrom||x.offer_from; return `<div class="card" style="margin:8px 0;padding:12px"><b>${esc(x.name)}</b>${x.founder?' '+FOUNDER_TAG:''}<br><small style="color:var(--m)">📍 ${esc(x.addr||'')}${x.cities?.length?', '+esc(x.cities[0]):''}</small>${x.offer?`<div class="note" style="margin:8px 0 0">☕ <b>${esc(x.offer)}</b>${of?' dès '+esc(of):''}<br><small>Pour le conducteur et les passagers d'un covoiturage qui part de chez eux, le jour du trajet : le coupon apparaît dans « Mes trajets » ou « Mes réservations ».</small></div>`:''}${pLinks(x,true)}</div>`; }
 function partnersSheet(){ const P=partners();
   sheet(`<h2>🤝 Ils nous font confiance</h2><div class="hint">Ces commerçants accueillent les covoitureurs : tu peux t'y donner rendez-vous et attendre ton conducteur.</div>
     ${P.map(pCard).join('')}

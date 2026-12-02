@@ -235,7 +235,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-02a'; let _vChk=0;
+const APP_V='2026-12-02b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -285,8 +285,11 @@ async function refreshNotif(){
   const el=$('#nbadge'); if(el){el.textContent=n>9?'9+':n; el.style.display=n?'inline-block':'none';}
   const dd=$('#mdd'), dp=$('#mdp'); if(dd){dd.textContent='';dd.style.display=(notif.new_bookings&&mode!=='driver')?'inline-block':'none';}
   if(dp){dp.textContent='';dp.style.display=(notif.responses&&mode!=='passenger')?'inline-block':'none';}
-  teamUnread(); return notif;
+  teamUnread(); touchSeen(); return notif;
 }
+// maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
+let _seenT=0; function touchSeen(force){ if(!user||document.hidden||(!force&&Date.now()-_seenT<6e4)) return; _seenT=Date.now(); sb.rpc('touch_seen').then(()=>{},()=>{}); }
+setInterval(()=>touchSeen(true),12e4); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) touchSeen(true); });
 const STATUS = {pending:'<span class="tag new">⏳ En attente</span>', accepted:'<span class="tag t-ok">✅ Confirmé</span>', refused:'<span class="tag" style="background:#fee2e2;color:#b91c1c">❌ Refusé</span>'};
 const payText = d => { const m=[]; if(d.stripe_ready) m.push('💳 carte bancaire (+ frais de service)'); if(d.paypal_me) m.push('PayPal'); if(d.accepts_cash!==false) m.push('💶 espèces au conducteur');
   return m.length ? 'Paiement accepté : '+m.join(' · ')+'.' : 'Règle ta part directement au conducteur.'; };
@@ -578,7 +581,7 @@ async function render(){
   }
 }
 
-const LEGAL_UPDATED = '27 novembre 2026';
+const LEGAL_UPDATED = '2 décembre 2026';
 const LEGAL = {
 mentions: `<h2>Mentions légales</h2>
 <h4>Éditeur</h4>
@@ -636,7 +639,7 @@ privacy: `<h2>Politique de confidentialité</h2>
 <h4>Responsable du traitement</h4>
 <p>Peter JEAN JOSEPH (YUSSNAI SERVICES), 8 rue de la Pie, 27700 Les Andelys – contact@covoit-andelys.fr.</p>
 <h4>Données collectées</h4>
-<ul><li><b>Compte</b> : prénom, adresse e-mail, mot de passe (chiffré).</li>
+<ul><li><b>Compte</b> : prénom, adresse e-mail, mot de passe (chiffré), date de dernière activité dans l'application (visible par le seul administrateur, pour animer le service).</li>
 <li><b>Trajets et réservations</b> : communes de départ et d'arrivée, dates, places, prix, messages échangés.</li>
 <li><b>Paiement</b> : géré par Stripe. Covoit' Andelys ne voit ni ne conserve les numéros de carte. Pour les conducteurs, Stripe collecte l'identité et l'IBAN nécessaires aux virements.</li>
 <li><b>PayPal</b> : l'identifiant PayPal.me que le conducteur choisit d'afficher.</li>
@@ -1165,7 +1168,7 @@ async function openAdmin(refresh){
   A.innerHTML=`<div class="admh"><b>🛠️ Administration</b><button class="btn small sec" style="width:auto" onclick="closeAdmin()">✕ Quitter</button></div>
     <div class="admt">${ADM_TABS.map(([k,e,l])=>`<button data-t="${k}" onclick="admTab('${k}')">${e} ${l}<span class="admn" id="admn-${k}"></span></button>`).join('')}</div>
     <div class="admc">
-     <section data-t="home"><button class="btn" style="margin:4px 0 12px" onclick="weekPosts()">📅 Posts de la semaine (trajets et demandes)</button><h3>À traiter</h3><div id="atodo"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📈 Statistiques</h3><div id="astats"><div class="hint">Chargement…</div></div></section>
+     <section data-t="home"><div id="aseenst"></div><button class="btn" style="margin:4px 0 12px" onclick="weekPosts()">📅 Posts de la semaine (trajets et demandes)</button><h3>À traiter</h3><div id="atodo"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📈 Statistiques</h3><div id="astats"><div class="hint">Chargement…</div></div></section>
      <section data-t="members"><input id="aq" placeholder="Rechercher un prénom ou un e-mail"><div class="chips" id="afil" style="margin-top:8px"></div><div id="alist"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">🗄️ Comptes supprimés <small style="font-weight:400;color:var(--m)">(gardés 1 an)</small></h3><div id="aarch"><div class="hint">Chargement…</div></div></section>
      <button id="selbar" onclick="admTab('com')" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;z-index:60;background:#0f766e;color:#fff;border:0;border-radius:14px;padding:14px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)"></button>
      <section data-t="msg"><h3>💬 Messages des membres et partenaires</h3><div id="amsg"><div class="hint">Chargement…</div></div></section>
@@ -1183,7 +1186,7 @@ async function openAdmin(refresh){
   await loadMailStats();
   const FIL=[['all','Tous',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['pend','📄 Badge demandé',u=>u.verif_pending],['exp','⌛ À renouveler',u=>!!u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30)],
     ['car','🚗 Véhicule',u=>!!(u.car_model||'').trim()],['pub','📍 Ont publié',u=>u.nb_trips>0],['up','🗓️ Trajet à venir',u=>u.nb_upcoming>0],
-    ['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['card','🪪 Identité vérifiée (carte)',u=>u.stripe_ready],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5],['blk','🚫 Bloqués',u=>u.blocked]];
+    ['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['card','🪪 Identité vérifiée (carte)',u=>u.stripe_ready],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5],...SEEN_FIL,['blk','🚫 Bloqués',u=>u.blocked]];
   let fil=openAdmin._fil||'all';
   const drawFil=()=>{ $('#afil').innerHTML=FIL.map(([k,l,f])=>{ const n=(data||[]).filter(f).length; return `<button class="chip ${k===fil?'on':''}" data-k="${k}">${l} <b>${n}</b></button>`; }).join('');
     $('#afil').querySelectorAll('button').forEach(b=>b.onclick=()=>{ fil=openAdmin._fil=b.dataset.k; drawFil(); draw(); }); };
@@ -1191,10 +1194,10 @@ async function openAdmin(refresh){
     const rows=(data||[]).filter(ff).filter(u=>!q||(u.first_name||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q));
     $('#alist').innerHTML=`<div class="hint">${rows.length} membre${rows.length>1?'s':''}${fil!=='all'?` · <button class="link" onclick="selFiltered()">☑️ Sélectionner ces membres pour un e-mail</button>`:''}</div>`+rows.map(u=>{ const nm=jsq(u.first_name||''), op=`openHistory('${u.uid}','${nm}')`, exp=u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30);
       const sum=[u.car_model&&'🚗 '+esc(u.car_model), u.nb_trips&&`📍 ${u.nb_trips} trajet${u.nb_trips>1?'s':''}${u.nb_upcoming?` (${u.nb_upcoming} à venir)`:''}`, u.nb_bookings&&`🎫 ${u.nb_bookings} réserv.`, u.nb_alerts&&`🔔 ${u.nb_alerts} alerte${u.nb_alerts>1?'s':''}`, u.verif_pending&&'📄 badge demandé'].filter(Boolean).join(' · ')||`inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}`;
-      return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}<br><small style="color:var(--m)">${esc(u.email||'')}<br>${sum}</small></span></span>
+      return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}<br><small style="color:var(--m)">${seenTxt(u.uid)} · ${esc(u.email||'')}<br>${sum}</small></span></span>
       ${u.verified?'':`<button class="btn small" onclick="setVerified('${u.uid}',true,this)">✓ Vérifier</button>`}</div>`; }).join(''); };
   openAdmin._rows=()=>{ const ff=(FIL.find(x=>x[0]===fil)||FIL[0])[2]; return (data||[]).filter(ff); };
-  openAdmin._draw=draw; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadTeamAdmin(); loadCities(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
+  openAdmin._draw=draw; openAdmin._drawFil=drawFil; $('#aq').oninput=draw; drawFil(); draw(); openAdmin._data=data; loadSeen(); loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadTeamAdmin(); loadCities(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats();
 }
 
 async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,error}=await sb.rpc('admin_payments');
@@ -1448,12 +1451,23 @@ function drawMail(){ const el=$('#amail'); if(!el) return;
     <label>Modèle de message</label><select id="mt" onchange="drawMail2()"><option value="badge">Demander le badge ✓ Vérifié</option><option value="trajet">Inviter à publier un trajet</option><option value="libre">Message libre</option></select>
     <div id="amail2"></div>
     <details id="cdet" style="margin-top:16px"><summary id="csum" style="cursor:pointer;font-weight:800;font-size:17px;padding:8px 0">👥 Choisir les membres</summary><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; drawMail2(); drawComList(); }
+let SEEN={}; const SEEN_START=new Date('2026-12-02T12:00:00');
+const seenAt=uid=>SEEN[uid]?new Date(SEEN[uid]):null, isOnline=uid=>{ const d=seenAt(uid); return !!d&&Date.now()-d<5*6e4; }, seenDays=uid=>{ const d=seenAt(uid); return d?(Date.now()-d)/864e5:null; };
+const SEEN_FIL=[['on','🟢 En ligne',u=>isOnline(u.uid)],['act','✅ Actifs (7 j)',u=>seenDays(u.uid)!==null&&seenDays(u.uid)<7],['inact','💤 Inactifs (30 j)',u=>seenDays(u.uid)!==null?seenDays(u.uid)>=30:Date.now()-SEEN_START>=30*864e5]];
+function seenTxt(uid){ const d=seenAt(uid); if(!d) return '⚪ pas encore vu'; const m=(Date.now()-d)/6e4; if(m<5) return '<b style="color:#16a34a">🟢 en ligne</b>'; if(m<60) return `vu il y a ${Math.max(5,Math.round(m))} min`;
+  const days=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5); return days===0?`vu aujourd'hui à ${hm(d)}`:days===1?`vu hier à ${hm(d)}`:`vu il y a ${days} j`; }
+function drawSeenStats(){ const el=$('#aseenst'); if(!el) return; const D=(openAdmin._data||[]), on=D.filter(u=>isOnline(u.uid)).length, t0=new Date().setHours(0,0,0,0), td=D.filter(u=>seenAt(u.uid)>=t0).length, wk=D.filter(u=>seenDays(u.uid)!==null&&seenDays(u.uid)<7).length;
+  el.innerHTML=`<div class="note" style="margin:4px 0 10px;text-align:center">🟢 <b>${on}</b> en ligne · <b>${td}</b> actif${td>1?'s':''} aujourd'hui · <b>${wk}</b> cette semaine${Date.now()-SEEN_START<7*864e5?'<br><small>Suivi depuis le 2 décembre : les chiffres se remplissent au fil des jours.</small>':''}</div>`; }
+let _seenK='';
+async function loadSeen(){ const {data,error}=await sb.rpc('admin_last_seen'); if(error) return; SEEN=data||{}; const k=(openAdmin._data||[]).filter(u=>isOnline(u.uid)).map(u=>u.uid).join(',')+'|'+Object.keys(SEEN).length;
+  drawSeenStats(); if(k===_seenK) return; _seenK=k; if(openAdmin._drawFil) openAdmin._drawFil(); if(openAdmin._draw) openAdmin._draw(); drawComList(); }
+setInterval(()=>{ if(!document.hidden&&$('#adm')?.style.display==='block') loadSeen(); },6e4);
 let CITY={}; const COPEN=new Set();
 async function loadCities(){ const {data,error}=await sb.rpc('admin_member_cities'); CITY=error?{}:(data||{}); drawComList(); }
 function comSum(){ const el=$('#csum'); if(!el) return; const n=(openAdmin._data||[]).filter(u=>u.email&&!u.blocked).length, k=mailSel.size; el.innerHTML=`👥 Choisir les membres <small style="font-weight:600;color:var(--m)">(${n})${k?` · <b style="color:var(--g)">${k} coché${k>1?'s':''}</b>`:''}</small>`; }
 function cityAll(c,on){ (openAdmin._data||[]).filter(u=>u.email&&!u.blocked&&(CITY[u.uid]||'')===c).forEach(u=>on?mailSel.add(u.email):mailSel.delete(u.email)); if($('#mg')) $('#mg').value='custom'; drawMail2(); drawComList(); if(openAdmin._draw) openAdmin._draw(); }
 let CFIL='all';
-const CFILS=[['all','Tous',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['car','🚗 Conducteurs',u=>!!(u.car_model||'').trim()],['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5]];
+const CFILS=[['all','Tous',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['car','🚗 Conducteurs',u=>!!(u.car_model||'').trim()],['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5],...SEEN_FIL];
 function drawComList(){ const el=$('#clist'); if(!el) return; const D=(openAdmin._data||[]).filter(u=>u.email&&!u.blocked), q=($('#cq')?.value||'').toLowerCase(), f=(CFILS.find(x=>x[0]===CFIL)||CFILS[0])[2];
   $('#cfil').innerHTML=CFILS.map(([k,l,ff])=>`<button class="chip ${k===CFIL?'on':''}" onclick="CFIL='${k}';drawComList()">${l} <b>${D.filter(ff).length}</b></button>`).join('');
   const rows=D.filter(f).filter(u=>!q||(u.first_name||'').toLowerCase().includes(q)||u.email.toLowerCase().includes(q)).sort((a,b)=>mailSel.has(b.email)-mailSel.has(a.email));
@@ -1884,7 +1898,7 @@ function drawTeamAdmin(){ const el=$('#amsg'); if(!el) return;
    +(TTH.map(t=>`<button class="meta" style="width:100%;text-align:left;cursor:pointer;background:${t.unread?'#eff6ff':'#fff'};border:1px solid ${t.unread?'#bfdbfe':'#e5e7eb'};border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openAdmThread('${t.uid}','${jsq(t.prenom||'')}','${jsq(t.shop||'')}')">
      <span style="display:flex;align-items:center">${av(t.prenom,t.avatar)}<span><b>${esc(t.prenom||'?')}</b>${t.shop?` <span class="tag">🤝 ${esc(t.shop)}</span>`:''}${t.unread?` <span class="tag" style="background:#2563eb;color:#fff">${t.unread} nouveau${t.unread>1?'x':''}</span>`:''}<br><small style="color:var(--m)">${t.last_admin?'Toi : ':''}${esc((t.last||'').slice(0,70))} · ${fdt(t.at)}</small></span></span><span>›</span></button>`).join('')||'<div class="hint">Aucune conversation pour l\'instant.</div>'); }
 async function openAdmThread(uid,name,shop){
-  sheet(`<h2>💬 ${esc(name||'Membre')}${shop?` <small style="font-weight:400">· 🤝 ${esc(shop)}</small>`:''}</h2><div class="hint">Ta réponse part au nom de « L'équipe Covoit' Andelys », avec une notification (ou un e-mail s'il n'a pas activé les notifications).${shop?' Partenaire : vouvoiement.':''}</div>
+  sheet(`<h2>💬 ${esc(name||'Membre')}${shop?` <small style="font-weight:400">· 🤝 ${esc(shop)}</small>`:''}</h2><div class="hint"><span id="aseen">${seenTxt(uid)}</span><br>Ta réponse part au nom de « L'équipe Covoit' Andelys », avec une notification (ou un e-mail s'il n'a pas activé les notifications).${shop?' Partenaire : vouvoiement.':''}</div>
     <div class="msgs" id="amsgs"><div class="hint">Chargement…</div></div>
     <div class="row"><input id="atx" placeholder="Ta réponse" maxlength="1000"><button class="btn small" style="flex:none" id="asend">Envoyer</button></div><button class="link" id="acanc" style="display:none" onclick="_admCancel()">Annuler la modification</button>
     <button class="btn sec" onclick="openHistory('${uid}','${jsq(name||'')}')">👤 Voir sa fiche</button><button class="btn sec" onclick="closeSheet();loadTeamAdmin()">← Retour</button>`);
@@ -2094,7 +2108,7 @@ async function loadFia(uid){ const {data:d,error}=await sb.rpc('admin_reliabilit
   el.innerHTML=(N.length?'<b>🚫 Absences</b>'+N.map(n=>`<div class="meta"><span>${n.signale_par_lui?`A signalé <b>${esc(n.contre||'?')}</b> (${n.qui}) absent`:`Signalé absent (${n.qui}) par <b>${esc(n.par||'?')}</b>`} · ${esc(n.trajet||'')} · ${fdate(n.depart)}${n.signale_par_lui?'':`<br><small>${n.version?'💬 Sa version : '+esc(n.version):'<i>Pas encore de réponse</i>'}</small>`}</span></div>`).join(''):'')+
    (A.length?'<b style="display:block;margin-top:8px">❌ Annulations</b>'+A.map(a=>`<div class="meta"><span>${a.type==='trip'?'🚗 Trajet supprimé':'🎫 Réservation annulée'} le ${fdate(a.le)}${a.derniere_minute?' <span class="tag" style="background:#fee2e2;color:#b91c1c">⏱️ &lt; 2 h avant</span>':''}<br><small>${a.motif?'Motif : '+esc(a.motif):'<i>Sans motif</i>'}</small></span></div>`).join(''):'')||'<div class="hint">Aucune annulation ni absence ✅</div>'; }
 async function openHistory(uid,name){ const u=(openAdmin._data||[]).find(x=>x.uid===uid), nm=jsq(name||''), ms=u&&mailStats[uid];
-  const info=u?`<div class="hint">${esc(u.email||'')}${CITY[uid]?' · 📍 '+esc(CITY[uid]):''}${u.car_model?' · 🚗 '+esc(u.car_model):''}<br>${u.verified?`<span class="tag t-ok" style="margin:0">✓ Vérifié${u.verified_until?' jusqu\'au '+fdate(u.verified_until):''}</span>`:'<span class="tag" style="margin:0">non vérifié</span>'}${u.verif_pending?'<span class="tag">📄 badge demandé</span>':''}${u.stripe_ready?'<span class="tag t-ok">🪪 identité vérifiée</span>':''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫 Bloqué</span>':''}<br>🗓️ inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}${ms?` · 📧 ${ms.n} e-mail${ms.n>1?'s':''}, dernier le ${new Date(ms.last_at).toLocaleDateString('fr-FR')}`:''}</div>`:'';
+  const info=u?`<div class="hint">${seenTxt(uid)}<br>${esc(u.email||'')}${CITY[uid]?' · 📍 '+esc(CITY[uid]):''}${u.car_model?' · 🚗 '+esc(u.car_model):''}<br>${u.verified?`<span class="tag t-ok" style="margin:0">✓ Vérifié${u.verified_until?' jusqu\'au '+fdate(u.verified_until):''}</span>`:'<span class="tag" style="margin:0">non vérifié</span>'}${u.verif_pending?'<span class="tag">📄 badge demandé</span>':''}${u.stripe_ready?'<span class="tag t-ok">🪪 identité vérifiée</span>':''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫 Bloqué</span>':''}<br>🗓️ inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}${ms?` · 📧 ${ms.n} e-mail${ms.n>1?'s':''}, dernier le ${new Date(ms.last_at).toLocaleDateString('fr-FR')}`:''}</div>`:'';
   const quick=u?`<div class="chips" style="margin:4px 0 8px"><button class="btn small" onclick="openAdmThread('${uid}','${nm}','')">💬 Tchat</button>${u.email?`<button class="btn small" onclick="mailMember('${uid}')">✉️ E-mail</button>`:''}${selBtn(uid)}</div>`:'';
   const acts=u?`<div class="chips" style="margin-top:14px"><button class="btn small ${u.verified?'sec':''}" onclick="setVerified('${uid}',${!u.verified},this)">${u.verified?'Retirer le badge':'✓ Vérifier'}</button><button class="btn small sec" onclick="admEditProfile('${uid}','${nm}')">✏️ Profil</button>${uid===user.id?'':`<button class="btn small sec" onclick="askBlock('${uid}','${nm}',${!u.blocked})">${u.blocked?'🔓 Débloquer':'🚫 Bloquer'}</button><button class="btn small sec" onclick="askDeleteUser('${uid}','${nm}')">🗑️ Supprimer</button>`}</div>`:'';
   sheet(`<h2>👤 ${esc(name||'Ce membre')}</h2>${quick}${info}<div class="hint" id="hsex"></div><div id="hact"><div class="hint">Chargement…</div></div>

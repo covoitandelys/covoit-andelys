@@ -235,7 +235,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-02c'; let _vChk=0;
+const APP_V='2026-12-02d'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1845,9 +1845,12 @@ async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,erro
   const hc=$('#hchat'), hb=$('#hbadge'); if(hc) hc.style.display=user&&!me?.is_admin?'flex':'none'; if(hb){ hb.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; hb.style.display=TEAM_UNREAD?'inline-block':'none'; }
   const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?` (${TEAM_UNREAD})`:''; } }
 // Fil de discussion (membre ou admin)
+function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit-andelys\.fr[^\s<]*)/gi, u=>{ let tail=''; while(/[.,;:!?)»]$/.test(u)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); }
+  const href=/^https?:/i.test(u)?u:'https://'+u, own=/^https?:\/\/(www\.)?covoit-andelys\.fr/i.test(href);
+  return `<a href="${href}" ${own?'':'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${u}</a>${tail}`; }); }
 function teamBubbles(L,adminView){ return L.map(m=>{ const mine=adminView?m.admin:!m.admin;
   const act=adminView?` · ${m.admin?`<a href="#" style="color:inherit" onclick="event.preventDefault();_admEdit(${m.id})">✏️ Modifier</a> · `:''}<a href="#" style="color:inherit" onclick="event.preventDefault();_admDel(${m.id},this)">🗑️ Supprimer</a>`:'';
-  return `<div class="msg ${mine?'me':''}">${!mine&&m.admin?'<b style="display:block;font-size:12px">L\'équipe Covoit\' Andelys</b>':''}${esc(m.body)}<small>${new Date(m.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} ${hm(new Date(m.at))}${m.edited?' · (modifié)':''}${mine&&m===L[L.length-1]?(m.read?' · ✓✓ Lu':' · ✓ Envoyé'):''}${act}</small></div>`; }).join(''); }
+  return `<div class="msg ${mine?'me':''}">${!mine&&m.admin?'<b style="display:block;font-size:12px">L\'équipe Covoit\' Andelys</b>':''}${linkify(m.body)}<small>${new Date(m.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} ${hm(new Date(m.at))}${m.edited?' · (modifié)':''}${mine&&m===L[L.length-1]?(m.read?' · ✓✓ Lu':' · ✓ Envoyé'):''}${act}</small></div>`; }).join(''); }
 const tkey=L=>L.map(m=>m.id+':'+m.body.length+(m.edited?'e':'')+(m.read?'r':'')).join(',');
 async function openTeam(){ if(!user) return toast('Connecte-toi pour écrire à l\'équipe'); const P=!!MYP;
   sheet(`<h2>💬 Écrire à l'équipe</h2><div class="hint">⏱️ ${TEAM_DELAY} ${P?'Pour un échange plus long, écrivez-nous aussi sur WhatsApp.':'Pour une réservation ou un trajet, passe par la conversation avec le conducteur ou le passager.'}</div>

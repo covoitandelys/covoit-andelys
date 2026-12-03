@@ -7,11 +7,19 @@ self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
   const title = d.title || "Covoit' Andelys", body = d.body || 'Tu as du nouveau dans l\'appli';
+  const txt = (title + ' ' + body).toLowerCase();
+  // Demandes et réponses de réservation : vibration plus marquée ; une demande reste affichée jusqu'à ce qu'on l'ouvre
+  const resa = !!d.urgent || /demande|réserv|accept|refus|annul/.test(txt);
+  const ask = !!d.urgent || /demande/.test(txt);
   // même titre + même texte = même étiquette : un doublon remplace la 1re notification au lieu d'en afficher une 2e
-  e.waitUntil(self.registration.showNotification(title, {
-    body, icon: 'icon-192.png', badge: 'icon-192.png', tag: d.tag || ('m:' + title + '|' + body).slice(0, 200), renotify: false,
+  const opts = {
+    body, icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || ('m:' + title + '|' + body).slice(0, 200),
+    renotify: resa, vibrate: resa ? [300, 120, 300, 120, 300] : [200], requireInteraction: ask, timestamp: Date.now(),
+    actions: ask ? [{ action: 'open', title: '👀 Voir la demande' }] : [],
     data: { url: d.url || './' },
-  }));
+  };
+  const badge = (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : null; // pastille sur l'icône
+  e.waitUntil(Promise.all([self.registration.showNotification(title, opts), badge]));
 });
 
 self.addEventListener('notificationclick', (e) => {

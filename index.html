@@ -276,7 +276,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-03g'; let _vChk=0;
+const APP_V='2026-12-03h'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2093,7 +2093,7 @@ function drawPartReq(){ const el=$('#apreq'); if(!el) return; const A=PRQ.filter
   el.innerHTML=(N.length?N.map(card).join(''):'<div class="hint">Aucune demande à traiter. Le formulaire est accessible depuis le bandeau « Ils nous font confiance ».</div>')
     +(A.length?`<details style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">🗄️ Archives (${A.length})</summary><div class="hint">Demandes acceptées, et refusées depuis plus de 30 jours.</div>${A.map(card).join('')}</details>`:''); }
 const REFUS={zone:['📍 Zone pas encore desservie','votre commerce se trouve dans une zone que nos covoiturages ne desservent pas encore'],proche:['🤝 Partenaire déjà présent à côté','nous avons déjà un partenaire point de rendez-vous tout proche de chez vous'],acces:['🚗 Accès difficile en voiture','l\'accès en voiture (stationnement, arrêt minute) est difficile à cet endroit pour les covoitureurs'],autre:['✍️ Autre','']};
-function refuseSheet(id){ const r=PRQ.find(x=>x.id===id); if(!r) return; window._rfK='zone';
+function prqRefuseSheet(id){ const r=PRQ.find(x=>x.id===id); if(!r) return; window._rfK='zone';
   sheet(`<h2>❌ Refuser la demande</h2><div class="hint"><b>${esc(r.shop)}</b>${r.email?' · '+esc(r.email):' · pas d\'e-mail'}</div><label>Motif</label>
     <div class="chips" id="rfc">${Object.entries(REFUS).map(([k,[l]])=>`<button class="chip ${k==='zone'?'on':''}" data-k="${k}" onclick="_rfK='${k}';document.querySelectorAll('#rfc .chip').forEach(b=>b.classList.toggle('on',b.dataset.k===_rfK));$('#rf_o').style.display=_rfK==='autre'?'':'none'">${l}</button>`).join('')}</div>
     <input id="rf_o" maxlength="200" style="display:none" placeholder="Ex : nous limitons pour l'instant les partenaires au centre-ville">
@@ -2105,7 +2105,7 @@ async function refuseGo(id,mail,btn){ const r=PRQ.find(x=>x.id===id); const k=wi
     location.href=`mailto:${encodeURIComponent(r.email)}?subject=${encodeURIComponent('Votre demande de partenariat Covoit\' Andelys')}&body=${encodeURIComponent(b)}`; }
   btn.disabled=true; const {error}=await sb.rpc('admin_set_request_status',{p_id:id,p_status:'refused'}); if(error){ btn.disabled=false; return toast(errMsg(error)); }
   r.status='refused'; r.decided_at=new Date().toISOString(); admCount('part',PRQ.filter(x=>x.status==='new').length); closeSheet(); drawPartReq(); toast(mail?'Demande refusée : relis et envoie l\'e-mail depuis covoitandelys@gmail.com':'Demande refusée'); }
-async function setPrq(id,st){ if(st==='refused'&&PRQ.find(x=>x.id===id)?.status!=='refused') return refuseSheet(id); const {error}=await sb.rpc('admin_set_request_status',{p_id:id,p_status:st}); if(error) return toast(errMsg(error)); const r=PRQ.find(x=>x.id===id); if(r){ r.status=st; r.decided_at=['accepted','refused'].includes(st)?(r.decided_at||new Date().toISOString()):null; } admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); }
+async function setPrq(id,st){ if(st==='refused'&&PRQ.find(x=>x.id===id)?.status!=='refused') return prqRefuseSheet(id); const {error}=await sb.rpc('admin_set_request_status',{p_id:id,p_status:st}); if(error) return toast(errMsg(error)); const r=PRQ.find(x=>x.id===id); if(r){ r.status=st; r.decided_at=['accepted','refused'].includes(st)?(r.decided_at||new Date().toISOString()):null; } admCount('part',PRQ.filter(r=>r.status==='new').length); drawPartReq(); }
 function acceptPrq(id){ const r=PRQ.find(x=>x.id===id); if(!r) return; window._prqAcc=id;
   window._prqC={contact:r.contact,phone:r.phone,email:r.email}; editMeet(null,{name:r.shop,addr:r.addr||'',cities:r.city?[r.city]:[],partner:true,park:!!r.parking,offer:[...(r.offer_ideas||[]),r.offer_text].filter(Boolean).join(' · ').slice(0,80),offer_from:'',fb:r.fb||'',ig:r.ig||'',web:r.web||''}); }
 function drawMeetAdmin(){ const el=$('#amp'); if(!el) return; const F={part:['Partenaires',m=>m.partner&&m.active],all:['Tous les points',m=>m.active],off:['En pause',m=>!m.active]};

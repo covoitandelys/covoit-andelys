@@ -118,6 +118,22 @@ const PLACES = {"Les Andelys":[49.246,1.411],"Vernon":[49.093,1.485],"Gare de Ve
  "Bonnières-sur-Seine (78)":[49.035,1.578],"Mantes-la-Jolie (78)":[48.990,1.717],"Gare de Mantes-la-Jolie (78)":[48.989,1.703],
  "Magny-en-Vexin (95)":[49.155,1.786],"Elbeuf (76)":[49.287,1.008],"Incarville":[49.236,1.183],"Gare de Val-de-Reuil":[49.264,1.214]};
 const BUILTIN = new Set(Object.keys(PLACES));
+// Lieux précis proposés à l'arrivée (la ville reste la destination pour la recherche et les alertes)
+const POIS = {"Les Andelys":["Gare routière","Lycée Jean Moulin","Collège Roger Gaudeau","Collège Rosa Parks","Place Nicolas Poussin","Intermarché (av. du Maréchal Foch)","Carrefour Market","Hôpital"],
+ "Vernon":["Gare de Vernon-Giverny","Hôpital de Vernon","Lycée Georges Dumézil","Lycée Saint-Adjutor","Collège Ariane","Collège Cervantès","Collège César Lemaître","E.Leclerc (ZI du Virolet)","Carrefour (bd Isambard)"],
+ "Gare de Vernon-Giverny":[], "Saint-Marcel":["Centre commercial Intermarché","Collège Léonard de Vinci"],
+ "Gaillon":["Gare de Gaillon-Aubevoye","Lycée André Malraux","Collège Georges d'Amboise","Centre commercial Gailloncel (Auchan)"],
+ "Le Val d'Hazey (Aubevoye)":["Gare de Gaillon-Aubevoye","Collège Simone Signoret","Intermarché Aubevoye"],
+ "Évreux":["Gare d'Évreux","Hôpital d'Évreux","Lycée Aristide Briand","Lycée Louis-Modeste Leroy"],
+ "Louviers":["Lycée Jean-Baptiste Decrétot","Collège Ferdinand Buisson","Collège Suzanne Lipinska"],
+ "Val-de-Reuil":["Gare de Val-de-Reuil","Lycée Marc Bloch","Collège Alphonse Allais"],
+ "Gisors":["Gare de Gisors","Collège Pablo Picasso","Collège Victor Hugo"], "Étrépagny":["Collège Louis Anquetin"],
+ "Pacy-sur-Eure":["Collège Georges Pompidou"], "Pont-de-l'Arche":["Collège Hyacinthe Langlois"], "Gasny":["Intermarché Gasny"]};
+const arrPois = city => [...(POIS[city]||[]), 'Mairie', 'Centre-ville'];
+function arrChipsHtml(city, inputId){ if(!city||!PLACES[city]) return ''; return `<div class="chips" style="margin-top:4px">${arrPois(city).map(x=>`<button type="button" class="chip" style="padding:4px 10px;font-size:13px" onclick="$('#${inputId}').value='${jsq(x)}';this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===this))">${esc(x)}</button>`).join('')}</div>`; }
+function arrChips(){ const el=$('#oarc'); if(el) el.innerHTML=arrChipsHtml($('#ot')?.value||'','oap'); }
+const arrGps = t => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.arrival_point+', '+t.to_place)}`;
+const arrHtml = t => t.arrival_point?`<div class="hint">🏁 Arrivée : <b>${esc(t.arrival_point)}</b> (${esc(t.to_place)}) · <a href="${arrGps(t)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Y aller</a></div>`:'';
 try{ Object.assign(PLACES, JSON.parse(localStorage.getItem('covoit_places')||'{}')); }catch(e){}
 // « Sur le chemin » : coordonnées partagées avec le serveur + calcul du détour (même formule que le serveur)
 const _pushed=new Set();
@@ -200,7 +216,8 @@ const dur = k => Math.round(k*1.1+5);
 const hm = d => d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function dayLabel(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);const n=Math.round((x-t)/864e5);
  return n===0?"Aujourd'hui":n===1?'Demain':new Date(d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});}
-function quickDepart(min){ const d=new Date(Date.now()+min*6e4); d.setMinutes(Math.ceil(d.getMinutes()/5)*5,0,0);
+let _qd=null;
+function quickDepart(min){ _qd=min; const d=new Date(Date.now()+Math.max(min,10)*6e4); d.setMinutes(Math.ceil(d.getMinutes()/5)*5,0,0);
   $('#od').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('#oh').value=hm(d);
   $('#oi')?.classList.add('on'); document.querySelectorAll('.qd').forEach(b=>b.classList.toggle('on', +b.dataset.m===min));
   toast('Départ à '+hm(d)+' · réservation instantanée activée ⚡'); }
@@ -235,7 +252,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-02e'; let _vChk=0;
+const APP_V='2026-12-03a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -331,7 +348,7 @@ function tripCard(t, actions, compact){
    <div class="price">${eur(t._er?t._er.unit:t.price)}<small>${t._er?'pour ton trajet':'par place'}</small></div></div>${t._er?`<div class="hint" style="color:var(--g);font-weight:700">↪️ Te prend en chemin : ${esc(t._er.from)} → ${esc(t._er.to)} (${t._er.pkm} km)</div>`:''}
    ${compact?`<button class="link" style="font-size:13px;padding:2px 0;margin:2px 0" onclick="event.stopPropagation();this.nextElementSibling.style.display='block';this.remove()">+ Détails (voiture, options${t.meeting_point||t.meet_lat?', point de RDV':''}${t.note?', message':''})</button><div style="display:none">`:''}<div class="hint">${t.driver?.fuel_type==='electrique'?'<span class="tag t-ok">⚡ Voiture électrique</span> ':''}${carText(t.driver)?`🚗 ${carText(t.driver)} · `:''}${tripOpts(t)}</div>
    ${t.meeting_point||t.meet_lat?`<div class="hint">📍 RDV : ${esc(t.meeting_point||'point sur la carte')}${mpTags(t.meeting_point)}${(t.meet_lat||t.meeting_point)?` · <a href="#" onclick="event.preventDefault();event.stopPropagation();gpsToggle(this,'inline')">🧭 Y aller</a><span style="display:none"> : ${gpsList(t).map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${n}</a>`).join(' · ')}</span>`:''}</div>`:''}
-   ${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}${compact?'</div>':''}${t._ret?`<div class="hint" style="color:var(--g);font-weight:700;margin-top:2px">↩️ Retour possible le même jour à ${t._ret}</div>`:''}
+   ${arrHtml(t)}${offerBox(t.meeting_point)}${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}${compact?'</div>':''}${t._ret?`<div class="hint" style="color:var(--g);font-weight:700;margin-top:2px">↩️ Retour possible le même jour à ${t._ret}</div>`:''}
    <div class="hint" style="font-weight:700;color:${left>0?'var(--g)':'#b91c1c'}">${seatsText(left,t.seats)}</div>
    <div class="meta"><div class="drv">${av(name, t.driver?.avatar_url)}<div>${esc(name)}${stars(t.driver)}${badge(t.driver)||''}${t.women_only?'<span class="tag t-w">Entre femmes</span>':''}${t.instant&&!t._er?'<span class="tag t-ok">⚡ Réservation immédiate</span>':''}${soonText(d)?`<span class="tag new">⏱ ${soonText(d)}</span>`:''}${t.driver?.created_at?`<br><small style="color:var(--m)">${sinceText(t.driver.created_at)}</small>`:''}</div></div>
    <div class="acts">${actions ?? (d<new Date()?'<span class="tag" style="background:#e5e7eb;color:#374151;font-size:13px">🕒 Parti</span>':left>0?`<button class="btn small" onclick="openTrip('${t.id}')">${t._er?'Demander':'Réserver'}</button>`:'<span style="color:var(--m)">Complet</span>')}</div></div></div>`;
@@ -422,11 +439,12 @@ async function render(){
      <label>Départ</label>${placeInput('of','Les Andelys')}
      <label>Arrivée</label>${placeInput('ot','','Ex : Perriers-sur-Andelle, Gare de Vernon…')}
      <div class="hint">Toutes les communes de l'Eure et des alentours : commence à taper et choisis dans la liste.</div>
-     <div class="row"><div><label>Date</label><input type="date" id="od" value="${today()}" min="${today()}"></div>
-     <div><label>Heure</label><input type="time" id="oh" value="${nextHour()}"></div></div>
+     <label>🏁 Lieu d'arrivée précis <small style="font-weight:400;color:var(--m)">(facultatif)</small></label><div id="oarc"></div><input id="oap" maxlength="120" placeholder="Ex : gare, lycée, mairie, centre commercial…">
+     <div class="row"><div><label>Date</label><input type="date" id="od" value="${today()}" min="${today()}" onchange="_qd=null;document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'))"></div>
+     <div><label>Heure</label><input type="time" id="oh" value="${nextHour()}" onchange="_qd=null;document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'))"></div></div>
      <div class="chips"><button class="chip" id="orc" type="button" onclick="this.classList.toggle('on');$('#orp').style.display=this.classList.contains('on')?'':'none'">🔁 Trajet régulier</button></div>
      <div class="chips" style="margin-top:6px"><button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button></div>
-     <div id="oretp" style="display:none" class="note">Heure du retour (même jour, trajet inverse) :<input type="time" id="oret" value="17:30" style="margin-top:6px"><div class="hint">Le retour est publié en même temps, avec les mêmes places, options et prix (sans le point de rendez-vous ni le message). Les passagers voient « ↩️ Retour possible ».</div></div>
+     <div id="oretp" style="display:none" class="note">Heure du retour (même jour, trajet inverse) :<input type="time" id="oret" value="17:30" style="margin-top:6px"><div class="hint">Le retour est publié en même temps, avec les mêmes places, options et prix. Son point de rendez-vous est ton lieu d'arrivée précis (si tu en as mis un). Les passagers voient « ↩️ Retour possible ».</div></div>
      <div id="orp" style="display:none" class="note">Répéter ce trajet chaque :<div class="chips">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map((j,i)=>`<button class="chip ord${i<5?' on':''}" type="button" data-d="${(i+1)%7}" onclick="this.classList.toggle('on')">${j}</button>`).join('')}</div>
        <label>Pendant</label><select id="orw"><option value="1">1 semaine</option><option value="2" selected>2 semaines</option><option value="4">4 semaines</option></select>
        <div class="hint">Un trajet est publié pour chaque jour choisi, à la même heure. Tu peux en supprimer un à tout moment.</div></div>
@@ -436,8 +454,8 @@ async function render(){
      <div class="hint" id="oh2"></div>
      <label>Message (facultatif)</label><input id="on" maxlength="200" placeholder="Ex : départ place Nicolas Poussin">
      <label>Bagages</label><select id="olg"><option value="none">🚫 Pas de bagage</option><option value="small" selected>🎒 Petit bagage (sac, cabas)</option><option value="large">🧳 Valise acceptée</option></select>
-     <label>Point de rendez-vous</label><input id="omp" maxlength="120" placeholder="Ex : parking de la mairie, devant la pharmacie">
-     <div id="opart"></div>
+     <label>Point de rendez-vous</label><div id="opart"></div>
+     <input id="omp" maxlength="120" placeholder="Ex : parking de la mairie, devant la pharmacie">
      <button class="btn sec small" type="button" id="omb" style="margin-top:8px" onclick="openMeetMap()">🗺️ Placer sur la carte</button>
      <div class="chips"><button class="chip" id="opt" onclick="this.classList.toggle('on')">🐾 Animaux acceptés</button><button class="chip" id="om2" onclick="this.classList.toggle('on')">💺 Max 2 à l'arrière</button>
      <button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button></div>
@@ -456,8 +474,8 @@ async function render(){
       $('#oh2').innerHTML = `${km(a,b)} km · prix conseillé <b>${eur(Math.min(p,mx))}</b> · minimum <b>${eur(minPrice(a,b,s))}</b> · maximum légal <b>${eur(mx)}</b> par passager<br><small>${(v=>`⛽ ${km(a,b)} km × ${String(v.c).replace('.',',')} ${v.unit}/100 × ${eur(v.price)}/${v.unit} = ${eur(fuelCost(a,b))} ÷ 2 (vous + 1 passager)<br>${v.unit==='kWh'?'🔌 électrique : recharge estimée à domicile':FUELP?`prix moyen ${v.f==='gpl'?'du GPL':v.f==='diesel'?'du diesel':'de l\'essence'} dans l'Eure au ${new Date(FUELP.updated_at).toLocaleDateString('fr-FR')}`:'prix moyen estimé'} · ${v.micro?'voiturette':FUEL_NAME[v.f]+', voiture '+(me?.car_size||'moyenne')} <button class="link" style="font-size:inherit" onclick="go('profile');setTimeout(()=>$('#pfuel')?.scrollIntoView({block:'center'}),500)">modifier</button>`)(vehicle())}</small><div id="oest"></div><div id="odem"></div>`; routeHint(a,b,'odem','offer'); };
     const est = () => { const el=$('#oest'); if(!el) return; const p=+$('#op').value||0, s=+$('#os').value; if(!p||!$('#oh2 b')){ el.innerHTML=''; return; }
       el.innerHTML=`<div class="hint" style="margin-top:6px">💶 Tu récupères de <b>${eur(p)}</b> (1 passager) à <b>${eur(p*s)}</b> (${s} passager${s>1?'s':''}) par trajet · <button class="link" style="font-size:inherit" onclick="openEstim()">Voir l'estimation ›</button></div>`; };
-    const upd2 = () => { if(!$('#of')) return; upd(); est(); meetChips(); };
-    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=est; upd2(); loadDemand().then(upd2);
+    const upd2 = () => { if(!$('#of')) return; upd(); est(); meetChips(); arrChips(); };
+    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=est; _qd=null; upd2(); loadDemand().then(upd2); if(window._prefill) applyPrefill();
     document.querySelectorAll('#orc,#oretc,.ord').forEach(x=>x.addEventListener('click',()=>setTimeout(est,0))); $('#orw').onchange=est;
   }
 
@@ -480,6 +498,7 @@ async function render(){
     const plates = {}; const accIds=[...new Set(myB.filter(b=>b.status==='accepted').map(b=>b.trip.driver_id))];
     if(accIds.length){ const {data:pl}=await sb.from('driver_private').select('user_id,car_plate').in('user_id',accIds); (pl||[]).forEach(r=>plates[r.user_id]=r.car_plate); }
     const isPast = t => new Date(t.depart_at) < new Date(Date.now()-30*6e4);
+    const gone = t => new Date(t.depart_at) <= new Date(), arrived = t => new Date(t.depart_at).getTime()+dur(t.km||0)*6e4 < Date.now();
     const dayHead = d => { const t=new Date();t.setHours(0,0,0,0); const x=new Date(d);x.setHours(0,0,0,0); const n=Math.round((x-t)/864e5);
       return n===0?"Aujourd'hui":n===1?'Demain':n===-1?'Hier':new Date(d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}); };
     const byDay = (lst, dOf, f) => { let last=''; return lst.map(x=>{ const h=dayHead(dOf(x)); const head=h!==last?`<div class="dayh">${h}</div>`:''; last=h; return head+f(x); }).join(''); };
@@ -504,10 +523,11 @@ async function render(){
       (byDay(upB, b=>b.trip.depart_at, bCard) || (myB.length?'<div class="empty">Aucune réservation à venir.<br><br><button class="btn sec" onclick="go(\'search\')">Rechercher un trajet</button></div>':'')) + pastBox(byDay(pastB, b=>b.trip.depart_at, bCard), pastB.length) +
       (myB.length ? '' : `<div class="empty">Aucune réservation.<br><br><button class="btn sec" onclick="go('search')">Rechercher un trajet</button></div>`);
     const driverHTML = `<h3 style="margin:4px">Mes trajets proposés</h3>` + ((mt.data||[]).length?legend:'') +
-      (((mt.data||[]).filter(t=>!isPast(t)).length || !(mt.data||[]).length) ? '' : '<div class="empty">Aucun trajet à venir.<br><br><button class="btn sec" onclick="go(\'offer\')">Proposer un trajet</button></div>') +
-      [(mt.data||[]).filter(t=>!isPast(t)), (mt.data||[]).filter(t=>isPast(t)).reverse()].map((lst,ip)=>{ const h=byDay(lst, t=>t.depart_at, t => { const acc=t.bookings.filter(b=>b.status==='accepted'), accS=acc.reduce((n,b)=>n+b.seats,0), accAmt=acc.reduce((n,b)=>n+(b.unit_price??t.price)*b.seats,0);
-        return grp(ip?C.off:t.bookings.some(b=>b.status==='pending')?C.wait:acc.length?C.ok:C.none, tripCard({...t, driver:me}, ip?'<span class="tag">✔️ Passé</span>':`<button class="btn small sec" onclick="shareTrip('${t.id}')">🔗 Partager</button> <button class="btn small sec" onclick="editTrip('${t.id}')">Modifier</button> ${lastOfSeries(t)?`<button class="btn small sec" onclick="prolong('${t.id}',this)">🔁 Prolonger</button> `:''}<button class="btn small sec" onclick="delTrip('${t.id}',${t.bookings.filter(b=>b.status!=='refused').length})">Supprimer</button>`) + (ip||!acc.length?'':`<div style="margin-top:-6px;margin-bottom:10px">${couponBtn(t,'d')}</div>`) +
-        (ip?'':`<div class="hint" style="margin:-6px 10px 10px">↪️ Passagers sur ma route : <b>${dtLabel(t.detour_km||0)}</b> · <button class="link" style="font-size:inherit" onclick="dtSheet('${t.id}',${t.detour_km||0})">Modifier</button></div>`) + (t.bookings.length ? `<div class="card" style="margin-top:-8px"><b>Passagers</b>${t.bookings.map(b=>`<div class="meta"><span>${av(b.passenger?.first_name, b.passenger?.avatar_url)}${esc(b.passenger?.first_name||'Passager')}${t.women_only?(b.woman_declared?' <span class="tag t-ok">♀ déclarée</span>':' <span class="tag" style="background:#fef3c7;color:#92400e">sexe non indiqué</span>'):''} · ${nPl(b.seats)}${b.children?` <span class="tag">👶 dont ${b.children} enfant${b.children>1?'s':''}</span>`:''}${b.enroute?`<br><span class="tag t-ok">↪️ En chemin</span> <small>${esc(b.pass_from||'')} → ${esc(b.pass_to||'')}${b.pickup?` · 📍 ${esc(b.pickup)}`:''} · ${eur(b.unit_price)}/place · détour ~${String(b.detour).replace('.',',')} km</small>`:''}${seenBefore&&b.created_at>seenBefore?'<span class="tag new">Nouveau</span>':''}${b.passenger?.created_at?`<br><small style="color:var(--m)">${sinceText(b.passenger.created_at)}</small>`:''}<br>${STATUS[b.status]||''}${b.paid?' <span class="tag t-ok">💳 Encaissé</span>':b.pay_state==='held'?' <span class="tag t-ok">💳 Paiement garanti</span>':b.pay_state==='problem'?' <span class="tag">⏸️ Paiement en attente</span>':b.status==='accepted'&&b.pay_method?` <span class="tag">${b.pay_method==='cash'?'💶 Paiera en espèces':b.pay_method==='paypal'?'🅿️ Paiera par PayPal':'💳 Paiera par carte'}</span>`:''}${canRate(b,t)?` <button class="btn small" onclick="openReview('${b.id}','${jsq(b.passenger?.first_name||'')}')">⭐ Noter</button>`:''}${nsBtn(b,t,'Pas venu')}</span><span>${b.status==='pending'?`<button class="btn small" onclick="respond('${b.id}',true)">✅</button> <button class="btn small sec" onclick="respond('${b.id}',false)">❌</button> `:''}<button class="btn small sec" onclick="openChat('${b.id}','${jsq(b.passenger?.first_name||'')}')">💬${unreadDot(b.id)}</button></span></div>`).join('')}${t.bookings.some(b=>b.status==='pending')?(t.women_only?'<div class="note warn" style="margin-top:8px">♀ Vérifie que la demande vient bien d\'une femme (prénom, photo). En cas de doute, refuse ou écris-lui avant d\'accepter.</div>':'')+'<div class="hint">✅ Accepter · ❌ Refuser</div>':''}${accS?`<div class="hint" style="margin-top:6px">💶 ${ip?'Tu as récupéré':'Tu récupères'} <b>${eur(accAmt)}</b> (${nPl(accS)} confirmée${accS>1?'s':''})</div>`:''}</div>` : '')); }
+      (((mt.data||[]).filter(t=>!arrived(t)).length || !(mt.data||[]).length) ? '' : '<div class="empty">Aucun trajet à venir.<br><br><button class="btn sec" onclick="go(\'offer\')">Proposer un trajet</button></div>') +
+      [(mt.data||[]).filter(t=>!arrived(t)), (mt.data||[]).filter(t=>arrived(t)).reverse()].map((lst,ip)=>{ const h=byDay(lst, t=>t.depart_at, t => { const acc=t.bookings.filter(b=>b.status==='accepted'), accS=acc.reduce((n,b)=>n+b.seats,0), accAmt=acc.reduce((n,b)=>n+(b.unit_price??t.price)*b.seats,0);
+        return grp(ip?C.off:t.bookings.some(b=>b.status==='pending')?C.wait:acc.length?C.ok:C.none, tripCard({...t, driver:me}, ip?`<span class="tag">✔️ Passé</span> <button class="btn small sec" onclick="republish('${t.id}')">🔁 Republier</button>`:gone(t)?'<span class="tag" style="background:#dbeafe;color:#1e40af">🚗 En route</span>':`<button class="btn small sec" onclick="shareTrip('${t.id}')">🔗 Partager</button> <button class="btn small sec" onclick="editTrip('${t.id}')">Modifier</button> ${lastOfSeries(t)?`<button class="btn small sec" onclick="prolong('${t.id}',this)">🔁 Prolonger</button> `:''}<button class="btn small sec" onclick="delTrip('${t.id}',${t.bookings.filter(b=>b.status!=='refused').length})">Supprimer</button>`) + (ip||!acc.length?'':`<div style="margin-top:-6px;margin-bottom:10px">${couponBtn(t,'d')}</div>`) +
+        (ip||!offerOf(t.meeting_point)||(acc.length&&sameDay(t.depart_at))?'':`<div class="hint" style="margin:-6px 10px 10px">🎟️ Ton coupon partenaire s'affichera ici le jour du trajet, dès qu'un passager est accepté.</div>`) +
+        (ip||gone(t)?'':`<div class="hint" style="margin:-6px 10px 10px">↪️ Passagers sur ma route : <b>${dtLabel(t.detour_km||0)}</b> · <button class="link" style="font-size:inherit" onclick="dtSheet('${t.id}',${t.detour_km||0})">Modifier</button></div>`) + (t.bookings.length ? `<div class="card" style="margin-top:-8px"><b>Passagers</b>${t.bookings.map(b=>`<div class="meta"><span>${av(b.passenger?.first_name, b.passenger?.avatar_url)}${esc(b.passenger?.first_name||'Passager')}${t.women_only?(b.woman_declared?' <span class="tag t-ok">♀ déclarée</span>':' <span class="tag" style="background:#fef3c7;color:#92400e">sexe non indiqué</span>'):''} · ${nPl(b.seats)}${b.children?` <span class="tag">👶 dont ${b.children} enfant${b.children>1?'s':''}</span>`:''}${b.enroute?`<br><span class="tag t-ok">↪️ En chemin</span> <small>${esc(b.pass_from||'')} → ${esc(b.pass_to||'')}${b.pickup?` · 📍 ${esc(b.pickup)}`:''} · ${eur(b.unit_price)}/place · détour ~${String(b.detour).replace('.',',')} km</small>`:''}${seenBefore&&b.created_at>seenBefore?'<span class="tag new">Nouveau</span>':''}${b.passenger?.created_at?`<br><small style="color:var(--m)">${sinceText(b.passenger.created_at)}</small>`:''}<br>${STATUS[b.status]||''}${b.paid?' <span class="tag t-ok">💳 Encaissé</span>':b.pay_state==='held'?' <span class="tag t-ok">💳 Paiement garanti</span>':b.pay_state==='problem'?' <span class="tag">⏸️ Paiement en attente</span>':b.status==='accepted'&&b.pay_method?` <span class="tag">${b.pay_method==='cash'?'💶 Paiera en espèces':b.pay_method==='paypal'?'🅿️ Paiera par PayPal':'💳 Paiera par carte'}</span>`:''}${canRate(b,t)?` <button class="btn small" onclick="openReview('${b.id}','${jsq(b.passenger?.first_name||'')}')">⭐ Noter</button>`:''}${nsBtn(b,t,'Pas venu')}</span><span>${b.status==='pending'?`<button class="btn small" onclick="respond('${b.id}',true)">✅</button> <button class="btn small sec" onclick="respond('${b.id}',false)">❌</button> `:''}<button class="btn small sec" onclick="openChat('${b.id}','${jsq(b.passenger?.first_name||'')}')">💬${unreadDot(b.id)}</button></span></div>`).join('')}${t.bookings.some(b=>b.status==='pending')?(t.women_only?'<div class="note warn" style="margin-top:8px">♀ Vérifie que la demande vient bien d\'une femme (prénom, photo). En cas de doute, refuse ou écris-lui avant d\'accepter.</div>':'')+'<div class="hint">✅ Accepter · ❌ Refuser</div>':''}${accS?`<div class="hint" style="margin-top:6px">💶 ${ip?'Tu as récupéré':'Tu récupères'} <b>${eur(accAmt)}</b> (${nPl(accS)} confirmée${accS>1?'s':''})</div>`:''}</div>` : '')); }
       ); return ip?pastBox(h,lst.length):h; }).join('') + ((mt.data||[]).length ? '' : `<div class="empty">Aucun trajet proposé.<br><br><button class="btn sec" onclick="go('offer')">Proposer un trajet</button></div>`);
     v.innerHTML = nsBan + (mode==='driver' ? driverHTML : passengerHTML);
     if((notif.new_bookings||notif.responses) && !(mode==='passenger'&&notif.new_bookings) && !(mode==='driver'&&notif.responses)){ await sb.rpc('mark_mine_seen'); if(me) me.mine_seen_at=new Date().toISOString(); refreshNotif(); }
@@ -707,7 +727,7 @@ function openTrip(id){
     <div class="card" style="box-shadow:none;border:1px solid var(--b);margin-top:12px"><div class="drv">${av(t.driver?.first_name, t.driver?.avatar_url, 56)}<div><b style="font-size:18px">${esc(t.driver?.first_name)}</b>${stars(t.driver)}${badge(t.driver)}<br><small class="hint" id="dstats">…</small></div></div>
      ${t.driver?.bio?`<div class="hint" style="font-style:italic">« ${esc(t.driver.bio)} »</div>`:''}
      ${t.driver?.fuel_type==='electrique'?'<div class="hint"><span class="tag t-ok">⚡ Voiture électrique</span> Moins de CO₂ : pas de pollution au pot d\'échappement</div>':''}<div class="hint">${carText(t.driver)?`🚗 ${carText(t.driver)}<br>`:''}${tripOpts(t).split(' · ').join('<br>')}${carText(t.driver)?'<br><small>La plaque te sera montrée une fois ta demande acceptée.</small>':''}</div>
-     ${t.meeting_point?`<div class="hint">📍 Rendez-vous : <b>${esc(t.meeting_point)}</b>${mpTags(t.meeting_point)}${partnerOf(t.meeting_point)?'<br><small>Partenaire Covoit\' Andelys : pendant ses horaires d\'ouverture, tu peux y attendre au chaud en prenant un café ☕</small>':''}</div>`:''}${t.meet_lat?`<div id="tmap" class="map" style="height:180px"></div>`:''}${(t.meet_lat||t.meeting_point)?goLinks(t):''}${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}</div>
+     ${t.meeting_point?`<div class="hint">📍 Rendez-vous : <b>${esc(t.meeting_point)}</b>${mpTags(t.meeting_point)}${partnerOf(t.meeting_point)?'<br><small>Partenaire Covoit\' Andelys : pendant ses horaires d\'ouverture, tu peux y attendre au chaud en prenant un café ☕</small>':''}</div>${offerBox(t.meeting_point)}`:''}${arrHtml(t)}${t.meet_lat?`<div id="tmap" class="map" style="height:180px"></div>`:''}${(t.meet_lat||t.meeting_point)?goLinks(t):''}${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}</div>
     ${guest?`<div class="note">💶 <b>${eur(t._er?t._er.unit:t.price)}</b> la place, à régler au conducteur.</div>
     <button class="btn" onclick="setNext({type:'trip',id:'${id}'});closeSheet();go('profile');toast('Crée ton compte : tu reviendras directement sur ce trajet')">Créer mon compte pour réserver</button>
     <button class="link" style="width:100%;margin-top:8px" onclick="setNext({type:'trip',id:'${id}'});closeSheet();go('profile')">J'ai déjà un compte</button><button class="btn sec" onclick="shareTrip('${id}')">🔗 Partager ce trajet</button><button class="btn sec" onclick="closeSheet()">Fermer</button>`:`
@@ -788,8 +808,9 @@ function editTrip(id){ const t=(window._myTrips||[]).find(x=>x.id===id); if(!t) 
     <div class="row"><div><label>Places</label><select id="ed_s">${[1,2,3,4].filter(n=>n>=t.booked).map(n=>`<option ${n===t.seats?'selected':''}>${n}</option>`).join('')}</select></div>
       <div><label>Prix / place (€)</label><input type="number" id="ed_p" step="0.5" min="0" value="${t.price}" ${card?'disabled':''}></div></div>
     <label>Point de rendez-vous</label>
-    ${mps.length?`<div class="chips" id="ed_mpc">${mps.map((x,i)=>`<button type="button" class="chip ${t.meeting_point&&t.meeting_point.startsWith(x.name)?'on':''}" onclick="_edMp(${MEETPOINTS.indexOf(x)},this)">${esc(x.name)}${x.offer?' ☕':''}</button>`).join('')}</div>`:''}<div id="ed_off">${offerHint(meetOf(t.meeting_point||''))}</div>
+    ${mps.length?`<div class="hint" style="margin:2px 0"><b>⭐ Points conseillés à ${esc(t.from_place)}</b>${mps.filter(x=>x.partner&&x.offer).map(x=>` · ☕ ${esc(x.name)} : ${esc(x.offer)}`).join('')}</div><div class="chips" id="ed_mpc">${mps.map((x,i)=>`<button type="button" class="chip ${t.meeting_point&&t.meeting_point.startsWith(x.name)?'on':''}" onclick="_edMp(${MEETPOINTS.indexOf(x)},this)">${esc(x.name)}${x.offer?' ☕':''}</button>`).join('')}</div>`:''}<div id="ed_off">${offerHint(meetOf(t.meeting_point||''))}</div>
     <input id="ed_mp" maxlength="120" value="${esc(t.meeting_point||'')}" placeholder="Ex : parking de la gare" oninput="if($('#ed_off'))$('#ed_off').innerHTML='';_ed.lat=null;_ed.lng=null;document.querySelectorAll('#ed_mpc .chip').forEach(c=>c.classList.remove('on'))">
+    <label>🏁 Lieu d'arrivée précis <small style="font-weight:400;color:var(--m)">(facultatif)</small></label>${arrChipsHtml(t.to_place,'ed_ap')}<input id="ed_ap" maxlength="120" value="${esc(t.arrival_point||'')}" placeholder="Ex : gare, lycée, mairie…">
     <label>Message (facultatif)</label><input id="ed_n" maxlength="200" value="${esc(t.note||'')}">
     <label>Bagages</label><select id="ed_lg">${[['none','🚫 Pas de bagage'],['small','🎒 Petit bagage (sac, cabas)'],['large','🧳 Valise acceptée']].map(([v,l])=>`<option value="${v}" ${(t.luggage||'small')===v?'selected':''}>${l}</option>`).join('')}</select>
     <div class="chips" style="margin-top:8px">${tg('ed_w',t.women_only,'♀ Réservé aux femmes')}${tg('ed_i',t.instant,'⚡ Réservation instantanée')}${tg('ed_pt',t.pets,'🐾 Animaux acceptés')}${tg('ed_m2',t.max2_back,'💺 Max 2 à l\'arrière')}</div>
@@ -805,6 +826,7 @@ async function saveTrip(btn){ const t=_ed.t, dep=new Date(`${$('#ed_d').value}T$
     p_lat:mp?(same?t.meet_lat:_ed.lat):null,p_lng:mp?(same?t.meet_lng:_ed.lng):null,p_women:$('#ed_w').classList.contains('on'),p_instant:$('#ed_i').classList.contains('on'),
     p_luggage:$('#ed_lg').value,p_pets:$('#ed_pt').classList.contains('on'),p_max2:$('#ed_m2').classList.contains('on')});
   if(error){ btn.disabled=false; return toast(errMsg(error)); }
+  const e2=await saveArrival(t); if(e2) toast('Lieu d\'arrivée non enregistré : '+errMsg(e2));
   closeSheet(); toast('Trajet modifié ✏️'); render(); }
 // Fautes de frappe courantes dans les adresses e-mail
 function mailFix(email){ const at=email.lastIndexOf('@'); if(at<1) return null; const u=email.slice(0,at), d=email.slice(at+1);
@@ -880,8 +902,8 @@ async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).maybeSingle();
   if(data) tripsCache.push(data); return data; }
 async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Trajet introuvable');
-  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Covoiturage ${t.from_place} → ${t.to_place}, ${dateTxt(d)} à ${hm(d)} – ${eur(t.price)} la place. Réservez ici 👇`;
-  return shareWithImage({k:'trip',de:t.from_place,vers:t.to_place,l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
+  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Covoiturage ${t.from_place} → ${t.to_place}${t.arrival_point?' ('+t.arrival_point+')':''}, ${dateTxt(d)} à ${hm(d)} – ${eur(t.price)} la place. Réservez ici 👇`;
+  return shareWithImage({k:'trip',de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
 function shareNeed(de,vers,quand){ const url=routeUrl(de,vers,'m'), txt=`🙋 Je cherche un covoiturage ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites ce trajet ? Publiez-le sur Covoit' Andelys, je serai prévenu(e) tout de suite 👇`;
   return shareWithImage({k:'need',de,vers,l1:quand||'',n:1}, txt, url); }
 function inviteFriend(){ const url=SITE+'?s=i', txt="🚗 J'utilise Covoit' Andelys pour mes trajets autour des Andelys (Vernon, Gaillon, Louviers, Évreux…). Inscris-toi, c'est gratuit 👇";
@@ -911,9 +933,21 @@ async function prolong(id,btn){ const L=(window._myTrips||[]).filter(x=>hmK(x)==
   for(let i=1;i<=28;i++){ const d=new Date(ld); d.setDate(ld.getDate()+i); if(days.includes(d.getDay())) dates.push(d); }
   if(!dates.length) return; if(!confirm(`Ajouter ${dates.length} date${dates.length>1?'s':''} (jusqu'au ${dates.at(-1).toLocaleDateString('fr-FR')}) ?`)) return;
   btn.disabled=true; const F=['from_place','to_place','seats','km','price','note','women_only','instant','luggage','pets','max2_back','meeting_point','meet_lat','meet_lng'];
-  const base={}; F.forEach(k=>base[k]=last[k]); if(!me?.verified) base.driver_cert_v=CERT_V;
+  const base={}; F.forEach(k=>base[k]=last[k]); if(last.arrival_point) base.arrival_point=last.arrival_point; if(!me?.verified) base.driver_cert_v=CERT_V;
   const {error}=await sb.from('trips').insert(dates.map(d=>({...base,depart_at:d.toISOString()}))); if(error){ btn.disabled=false; return toast(errMsg(error)); }
   toast(`${dates.length} date${dates.length>1?'s':''} ajoutée${dates.length>1?'s':''} 🔁`); render(); }
+// ---- Republier un trajet passé : formulaire prérempli
+function republish(id){ const t=(window._myTrips||[]).find(x=>x.id===id); if(!t) return; window._prefill=t; go('offer'); }
+function applyPrefill(){ const t=window._prefill; if(!t||!$('#of')) return; window._prefill=null;
+  $('#of').value=t.from_place; $('#ot').value=t.to_place; $('#os').value=String(t.seats);
+  const d=new Date(t.depart_at), n=new Date(); n.setHours(d.getHours(),d.getMinutes(),0,0); if(n<new Date(Date.now()+10*6e4)) n.setDate(n.getDate()+1);
+  $('#od').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('#oh').value=hm(n);
+  $('#of').dispatchEvent(new Event('change')); $('#ot').dispatchEvent(new Event('change')); $('#os').dispatchEvent(new Event('change'));
+  setTimeout(()=>{ if(!$('#of')) return; $('#op').value=t.price; $('#on').value=t.note||''; $('#olg').value=t.luggage||'small'; $('#oap').value=t.arrival_point||'';
+    [['#ow',t.women_only],['#oi',t.instant],['#opt',t.pets],['#om2',t.max2_back]].forEach(([k,v])=>$(k)?.classList.toggle('on',!!v));
+    if(t.meeting_point){ $('#omp').value=t.meeting_point; meetPick=t.meet_lat?{lat:t.meet_lat,lng:t.meet_lng}:null; try{ meetBtn(); meetChips(); }catch(e){} }
+    toast('🔁 Trajet prérempli : vérifie la date et l\'heure, puis publie'); $('#od').scrollIntoView({block:'center'}); },300); }
+async function saveArrival(t){ const v=($('#ed_ap')?.value||'').trim().slice(0,120); if(v===(t.arrival_point||'')) return null; const {error}=await sb.rpc('set_trip_arrival',{p_trip:t.id,p_arrival:v}); return error; }
 // ---- Admin : relancer un membre / fiche trajet
 async function relance(emails, uids, name, ids){ const T=[]; for(const id of (ids||[])){ const t=await getTrip(id); if(t) T.push(t); }
   const one=emails.length===1, subj="Covoit' Andelys : un trajet correspond à ta recherche";
@@ -1002,7 +1036,13 @@ async function publish(){
   if(km(a,b)>200) return toast('Trajet trop long : l\'appli est faite pour les trajets locaux');
   if(price>maxPrice(a,b,s))return toast('Maximum légal : '+eur(maxPrice(a,b,s))+' par passager');
   if(price<minPrice(a,b,s))return toast('Prix minimum : '+eur(minPrice(a,b,s))+' par passager');
-  const depart=new Date(`${$('#od').value}T${$('#oh').value}`);
+  let depart=new Date(`${$('#od').value}T${$('#oh').value}`);
+  if(isNaN(depart)) return toast('Indique la date et l\'heure de départ');
+  const regular=$('#orc')?.classList.contains('on');
+  if(_qd!==null && !regular){ depart=new Date(Date.now()+Math.max(_qd,10)*6e4); depart.setMinutes(Math.ceil(depart.getMinutes()/5)*5,0,0); $('#od').value=new Date(depart-depart.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('#oh').value=hm(depart); }
+  else if(!regular && depart<new Date(Date.now()+5*6e4)){ const n=new Date(Date.now()+10*6e4); n.setMinutes(Math.ceil(n.getMinutes()/5)*5,0,0);
+    $('#od').value=new Date(n-n.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('#oh').value=hm(n); _qd=10; document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'));
+    return sheet(`<h2>⏱️ L'heure de départ est passée</h2><div class="hint">Le temps de remplir le formulaire, l'heure choisie est arrivée.</div><div class="note">On décale à <b>${hm(n)}</b> (dans 10 min) ?</div><button class="btn" onclick="closeSheet();publish()">✅ Oui, publier pour ${hm(n)}</button><button class="btn sec" onclick="_qd=null;closeSheet();$('#oh').focus()">Changer l'heure</button>`); }
   if(depart.getHours()<4 && $('#pub').dataset.night!==$('#oh').value){ $('#pub').dataset.night=$('#oh').value; return toast(`🌙 Tu pars bien à ${hm(depart)}, en pleine nuit ? Si oui, touche à nouveau « Publier le trajet ».`); }
   let dates=[depart];
   if($('#orc')?.classList.contains('on')){
@@ -1020,12 +1060,13 @@ async function publish(){
   const base={from_place:a,to_place:b,seats:s,km:km(a,b),price,
     note:$('#on').value.trim(),women_only:$('#ow').classList.contains('on'),instant:$('#oi').classList.contains('on'),luggage:$('#olg').value,
     pets:$('#opt').classList.contains('on'),max2_back:$('#om2').classList.contains('on'),meeting_point:$('#omp').value.trim(),meet_lat:meetPick?.lat??null,meet_lng:meetPick?.lng??null,detour_km:+($('#odt .chip.on')?.dataset.k||0)};
+  const arr=$('#oap')?.value.trim().slice(0,120)||''; if(arr) base.arrival_point=arr;
   try{ localStorage.setItem('covoit_dt',String(base.detour_km)); }catch(e){} pushPlace(a); pushPlace(b);
   if(!me?.verified) base.driver_cert_v=CERT_V;
-  const back={...base,from_place:b,to_place:a,meeting_point:'',meet_lat:null,meet_lng:null,note:''};
+  const back={...base,from_place:b,to_place:a,meeting_point:arr,meet_lat:null,meet_lng:null,note:''}; delete back.arrival_point; if(base.meeting_point) back.arrival_point=base.meeting_point;
   const rows=[...dates.map(d=>({...base,depart_at:d.toISOString()})), ...rets.map(r=>({...back,depart_at:r.toISOString()}))];
   const {data:ins,error}=await sb.from('trips').insert(rows).select('id,depart_at');
-  $('#pub').disabled=false; if(error)return toast(errMsg(error)); const firstId=(ins||[]).sort((x,y)=>new Date(x.depart_at)-new Date(y.depart_at))[0]?.id; meetPick=null; toast(rows.length>1?`${rows.length} trajets publiés ${rets.length?'↩️':'🔁'}`:'Trajet publié 🚗'); go('mine');
+  $('#pub').disabled=false; if(error)return toast(errMsg(error)); _qd=null; window._prefill=null; if(!regular && depart<new Date(Date.now()+15*6e4)) setTimeout(()=>toast('⏱️ Départ très proche : partage vite ton trajet pour que les passagers aient le temps de réserver'),2500); const firstId=(ins||[]).sort((x,y)=>new Date(x.depart_at)-new Date(y.depart_at))[0]?.id; meetPick=null; toast(rows.length>1?`${rows.length} trajets publiés ${rets.length?'↩️':'🔁'}`:'Trajet publié 🚗'); go('mine');
   if(!me?.verified){ const {data:vr}=await sb.from('verif_requests').select('status').eq('user_id',user.id).maybeSingle();
     if(!vr||vr.status==='refused') return setTimeout(()=>sheet(`<h2>Bravo, ton trajet est en ligne ! 🚗</h2>
       <div class="hint">Dernière étape pour trouver des passagers plus facilement : le <b>badge ✓ Vérifié</b>.</div>
@@ -2202,6 +2243,8 @@ async function searchExtras(rid){ try{
 setInterval(()=>{ if(document.hidden) return; let n=0; document.querySelectorAll('.sres').forEach(el=>{ if(new Date(el.dataset.dep)<new Date()){ el.remove(); n++; } });
   if(!n) return; document.querySelectorAll('#list details.dgrp').forEach(g=>{ if(!g.querySelector('.sres')) g.remove(); });
   const c=document.querySelectorAll('.sres').length, el=$('#ncount'); if(el) el.textContent=c+' trajet'+(c>1?'s':''); },30000);
+function offTgl(el){ const c=el.closest('.card,.sheet,#sheet')||document; const d=c.querySelector('.offd'); if(d) d.style.display=d.style.display==='none'?'block':'none'; }
+const offerBox = mp => { const x=offerOf(mp); return x?`<div class="note offd" style="display:none;margin:6px 0" onclick="event.stopPropagation()">☕ <b>${esc(x.name)}</b> : ${esc(x.offer)}${x.offerFrom?', dès '+esc(x.offerFrom):''}, pour le conducteur et les passagers de ce trajet, le jour du départ.<br><small>🎟️ Le coupon à montrer au comptoir s'affiche dans « Mes trajets » / « Mes réservations » le jour du trajet, une fois la réservation acceptée.</small></div>`:''; };
 const offerHint = x => x&&x.partner&&x.offer?`<div class="note" style="margin-top:8px">☕ <b>Offre partenaire</b> : ${esc(x.offer)} pour toi et tes passagers, le jour du trajet${x.offerFrom?', dès '+esc(x.offerFrom):''}.</div>`:'';
 const sameDay = d => new Date(d).toDateString()===new Date().toDateString();
 // Coupon offre partenaire : seulement le jour du trajet, pour le conducteur (avec au moins un passager accepté) et les passagers acceptés
@@ -2223,7 +2266,7 @@ function couponSheet(id){ const c=_cp[id]; if(!c) return; const t=c.t, x=offerOf
     <div style="margin-top:14px;font-weight:700">Présentez cet écran en caisse<br><small style="font-weight:600;opacity:.9">L'heure défile en direct : ce n'est pas une capture d'écran</small></div></div>
     <button class="btn sec" style="margin-top:14px" onclick="closeSheet()">Fermer</button>`);
   const tick=()=>{ const el=$('#cpclk'); if(!el) return clearInterval(iv); el.textContent=new Date().toLocaleTimeString('fr-FR'); }; const iv=setInterval(tick,1000); tick(); }
-const mpTags = mp => { const x=meetOf(mp); if(!x) return ''; if(x.partner) return ' <span class="tag t-ok">🤝 Partenaire · places à proximité</span>'+(x.offer?' <span class="tag" style="background:#fef3c7;color:#92400e">☕ Offre partenaire</span>':''); return (x.park?' <span class="tag t-ok">🅿️ Parking gratuit</span>':' <span class="tag" style="background:#f3f4f6;color:#374151">📍 Arrêt minute</span>')+(x.partner?' <span class="tag t-ok">🤝 partenaire</span>':''); };
+const mpTags = mp => { const x=meetOf(mp); if(!x) return ''; if(x.partner) return ' <span class="tag t-ok">🤝 Partenaire · places à proximité</span>'+(x.offer?' <span class="tag" role="button" style="background:#fef3c7;color:#92400e;cursor:pointer" onclick="event.stopPropagation();offTgl(this)">☕ Offre partenaire ▾</span>':''); return (x.park?' <span class="tag t-ok">🅿️ Parking gratuit</span>':' <span class="tag" style="background:#f3f4f6;color:#374151">📍 Arrêt minute</span>')+(x.partner?' <span class="tag t-ok">🤝 partenaire</span>':''); };
 async function pickMeet(i){ const x=MEETPOINTS[i]; $('#omp').value=`${x.name} – ${x.addr}`;
   meetPick={lat:x.lat,lng:x.lng}; meetBtn(); meetChips(); toast(x.partner?'🤝 Point partenaire choisi':x.park?'🅿️ Point choisi : parking gratuit':'📍 Point choisi : arrêt minute');
   if(x.geo) try{ const r=await fetch('https://data.geopf.fr/geocodage/search?limit=1&q='+encodeURIComponent(x.geo)); const g=(await r.json())?.features?.[0];
@@ -2232,7 +2275,7 @@ function otherMeet(){ if(meetOf($('#omp').value)){ $('#omp').value=''; meetPick=
 function meetChips(){ const el=$('#opart'); if(!el) return; const city=$('#of')?.value||'';
   const L=MEETPOINTS.map((x,i)=>[x,i]).filter(([x])=>x.cities.includes(city)).sort((a,b)=>(b[0].partner?2:0)+(b[0].park?1:0)-(a[0].partner?2:0)-(a[0].park?1:0)).slice(0,3);
   const cur=meetOf($('#omp')?.value||''); if(cur && !L.some(([x])=>x===cur)){ $('#omp').value=''; meetPick=null; meetBtn(); }
-  el.innerHTML = L.length ? `<div class="hint" style="margin-top:8px">Points de rendez-vous conseillés :</div><div class="chips">${L.map(([x,i])=>`<button class="chip${meetOf($('#omp').value)===x?' on':''}" type="button" onclick="pickMeet(${i})">${x.park?'🅿️':'📍'} ${esc(x.name)}${x.partner?' 🤝':''}${x.offer?' ☕':''}</button>`).join('')}<button class="chip" type="button" onclick="otherMeet()">✏️ Autre lieu</button></div>${offerHint(meetOf($('#omp').value))}<small class="hint">🅿️ parking gratuit : on peut y laisser sa voiture · 📍 arrêt minute : juste pour monter ou descendre</small>` : ''; }
+  el.innerHTML = L.length ? `<div class="note" style="margin:6px 0"><b>⭐ Points de rendez-vous conseillés à ${esc(city)}</b>${L.filter(([x])=>x.partner&&x.offer).map(([x])=>`<div style="margin-top:4px;font-size:14px">☕ <b>${esc(x.name)}</b> : ${esc(x.offer)} pour toi et tes passagers</div>`).join('')}<div class="chips">${L.map(([x,i])=>`<button class="chip${meetOf($('#omp').value)===x?' on':''}" type="button" onclick="pickMeet(${i})">${x.park?'🅿️':'📍'} ${esc(x.name)}${x.partner?' 🤝':''}${x.offer?' ☕':''}</button>`).join('')}<button class="chip" type="button" onclick="otherMeet()">✏️ Autre lieu</button></div><small class="hint" style="margin:0">🅿️ parking gratuit : on peut y laisser sa voiture · 📍 arrêt minute : juste pour monter ou descendre</small></div>${offerHint(meetOf($('#omp').value))}` : ''; }
 const gmapsUrl = t => t.meet_lat ? `https://www.google.com/maps/dir/?api=1&destination=${t.meet_lat},${t.meet_lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.meeting_point+', '+t.from_place)}`;
 const wazeUrl = t => t.meet_lat ? `https://waze.com/ul?ll=${t.meet_lat},${t.meet_lng}&navigate=yes` : `https://waze.com/ul?q=${encodeURIComponent(t.meeting_point+' '+t.from_place)}&navigate=yes`;
 const appleUrl = t => t.meet_lat ? `https://maps.apple.com/?daddr=${t.meet_lat},${t.meet_lng}` : `https://maps.apple.com/?daddr=${encodeURIComponent(t.meeting_point+', '+t.from_place)}`;

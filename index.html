@@ -276,7 +276,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-03d'; let _vChk=0;
+const APP_V='2026-12-03e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -933,7 +933,7 @@ async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).maybeSingle();
   if(data) tripsCache.push(data); return data; }
 async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Trajet introuvable');
-  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Covoiturage ${t.from_place} → ${t.to_place}${t.arrival_point?' ('+t.arrival_point+')':''}, ${dateTxt(d)} à ${hm(d)} – ${eur(t.price)} la place. Réservez ici 👇`;
+  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Covoiturage ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h')}. ${eur(t.price)} la place. Réservez ici 👇`;
   return shareWithImage({k:'trip',de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
 function shareNeed(de,vers,quand){ const url=routeUrl(de,vers,'m'), txt=`🙋 Je cherche un covoiturage ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites ce trajet ? Publiez-le sur Covoit' Andelys, je serai prévenu(e) tout de suite 👇`;
   return shareWithImage({k:'need',de,vers,l1:quand||'',n:1}, txt, url); }

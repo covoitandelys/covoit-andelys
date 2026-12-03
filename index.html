@@ -84,7 +84,7 @@ header{position:relative}.hchat{position:absolute;top:16px;right:14px;width:46px
 <div class="app">
   <header><button class="hchat" id="hchat" onclick="openTeam()" aria-label="Messages de l'équipe Covoit' Andelys">💬<b class="dot" id="hbadge" style="display:none"></b></button><h1>🚗 Covoit' Andelys</h1><p>Covoiturage courte distance – Les Andelys &amp; alentours</p>
     <div class="mode"><button data-mode="passenger" onclick="setMode('passenger')">🧍 Passager<b class="dot" id="mdp" style="display:none"></b></button><button data-mode="driver" onclick="setMode('driver')">🚗 Conducteur<b class="dot" id="mdd" style="display:none"></b></button></div></header>
-  <div id="tbar"></div><div id="annc"></div>
+  <div id="tbar"></div><div id="rbar"></div><div id="annc"></div>
   <main id="view"><div class="empty">Chargement…</div></main>
 </div>
 <nav>
@@ -137,7 +137,7 @@ function arrChips(){ const el=$('#oarc'), inp=$('#oap'); if(!el||!inp) return; c
   const v=inp.value.trim(); if(v && !_arrOpen){ inp.style.display='none'; el.innerHTML=`<div class="note" style="margin:6px 0 0">🏁 <b>${esc(v)}</b> · <button class="link" style="font-size:inherit" onclick="_arrOpen=true;arrChips()">changer</button></div>`; return; }
   inp.style.display=''; el.innerHTML=arrChipsHtml(city,'oap','_arrOpen=false;arrChips();recap()'); }
 const arrGps = t => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.arrival_point+', '+t.to_place)}`;
-const arrHtml = t => t.arrival_point?`<div class="hint">🏁 Arrivée : <b>${esc(t.arrival_point)}</b> (${esc(t.to_place)}) · <a href="${arrGps(t)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Y aller</a></div>`:'';
+const arrHtml = t => t.arrival_point?`<div class="hint">🏁 Arrivée : <b>${esc(t.arrival_point)}</b> · ${esc(t.to_place)} · <a href="${arrGps(t)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Y aller</a></div>`:'';
 try{ Object.assign(PLACES, JSON.parse(localStorage.getItem('covoit_places')||'{}')); }catch(e){}
 // « Sur le chemin » : coordonnées partagées avec le serveur + calcul du détour (même formule que le serveur)
 const _pushed=new Set();
@@ -276,7 +276,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-03e'; let _vChk=0;
+const APP_V='2026-12-03g'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -326,10 +326,18 @@ async function refreshNotif(){
   const el=$('#nbadge'); if(el){el.textContent=n>9?'9+':n; el.style.display=n?'inline-block':'none';}
   const dd=$('#mdd'), dp=$('#mdp'); if(dd){dd.textContent='';dd.style.display=(notif.new_bookings&&mode!=='driver')?'inline-block':'none';}
   if(dp){dp.textContent='';dp.style.display=(notif.responses&&mode!=='passenger')?'inline-block':'none';}
+  window._nTot=n; const rb=$('#rbar');
+  if(rb){ const nb=notif.new_bookings||0, nr=notif.responses||0, bt=(c,bg,bd,fg,onc,html)=>`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:${bg};border-color:${bd};color:${fg};padding-right:14px" onclick="${onc}">${html}</button>`;
+    rb.innerHTML=(nb&&tab!=='mine'?bt(nb,'#fff7ed','#fdba74','#9a3412',"mode='driver';try{localStorage.setItem('covoit_mode','driver')}catch(e){};go('mine')",`🙋 <span style="font-weight:800">Tu as ${nb>1?nb+' demandes':'une demande'} de réservation</span> <span style="white-space:nowrap">→ Répondre</span>`):'')
+      +(nr&&tab!=='mine'?bt(nr,'#eff6ff','#93c5fd','#1e3a8a',"mode='passenger';try{localStorage.setItem('covoit_mode','passenger')}catch(e){};go('mine')",`✅ <span style="font-weight:800">${nr>1?nr+' réponses':'Une réponse'} à tes réservations</span> <span style="white-space:nowrap">→ Voir</span>`):''); }
   teamUnread(); touchSeen(); return notif;
 }
+function appBadge(){ const tot=(window._nTot||0)+(TEAM_UNREAD||0); try{ if('setAppBadge' in navigator){ tot?navigator.setAppBadge(tot).catch(()=>{}):navigator.clearAppBadge().catch(()=>{}); } }catch(e){} }
+async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('send_test_push'); btn.disabled=false;
+  if(error) return toast(/send_test_push/.test(error.message||'')?'Test indisponible pour le moment':errMsg(error));
+  toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
-function goTo(g){ tab='profile'; render(); setTimeout(()=>{ const el=$(g==='vehicule'?'#pcm':'#nbtn'); if(!el) return; el.scrollIntoView({behavior:'smooth',block:'center'});
+function goTo(g){ if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } tab='profile'; render(); setTimeout(()=>{ const el=$(g==='vehicule'?'#pcm':'#nbtn'); if(!el) return; el.scrollIntoView({behavior:'smooth',block:'center'});
   el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else toast('👇 Appuie sur « Activer les notifications »'); },450); }
 let _seenT=0; function touchSeen(force){ if(!user||document.hidden||(!force&&Date.now()-_seenT<6e4)) return; _seenT=Date.now(); sb.rpc('touch_seen').then(()=>{},()=>{}); }
 setInterval(()=>touchSeen(true),12e4); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) touchSeen(true); });
@@ -617,6 +625,7 @@ async function render(){
       <div class="card"><h3>🔔 Notifications &amp; appli</h3>
         <div class="hint" id="nstate">Reçois une alerte sur ton téléphone pour les demandes, réponses, messages et nouveaux trajets.</div>
         <button class="btn" id="nbtn" onclick="enablePush()">🔔 Activer les notifications</button>
+        <button class="btn sec small" id="ntest" style="display:none" onclick="testPush(this)">🧪 M'envoyer une notification de test</button>
         <button class="btn sec" id="ibtn" onclick="installApp()">📲 Installer l'appli sur mon téléphone</button>
         <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:12px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label>
         <button class="btn sec small" style="margin-top:12px" onclick="openStats()">📊 Mon historique et mes frais partagés</button>
@@ -1615,6 +1624,7 @@ async function pushState(){
     st.innerHTML = isIOS() && !isStandalone() ? 'Sur iPhone : installe d\'abord l\'appli (bouton ci-dessous), puis ouvre-la depuis l\'écran d\'accueil pour activer les notifications.' : 'Ton navigateur ne permet pas les notifications.';
     bt.style.display='none'; return; }
   const reg = swReg || await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+  if($('#ntest')) $('#ntest').style.display=sub && Notification.permission==='granted'?'':'none';
   if(sub && Notification.permission==='granted'){ st.innerHTML='✅ Notifications activées sur cet appareil.'; bt.textContent='🔕 Désactiver les notifications'; bt.className='btn sec'; bt.onclick=disablePush; }
   else if(Notification.permission==='denied'){ st.innerHTML='Les notifications sont bloquées. Autorise-les dans les réglages du navigateur (🔒 à gauche de l\'adresse → Notifications).'; bt.style.display='none'; }
 }
@@ -1925,7 +1935,7 @@ async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,erro
   const tb=$('#tbar'); if(tb) tb.innerHTML=TEAM_UNREAD?`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;padding-right:14px" onclick="openTeam()">💬 <span style="font-weight:800">Tu as ${TEAM_UNREAD>1?TEAM_UNREAD+' messages':'un message'} de l'équipe Covoit' Andelys</span> <span style="white-space:nowrap;text-decoration:underline">→ Lire</span></button>`:'';
   const b=$('#pbadge'); if(b){ b.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; b.style.display=TEAM_UNREAD?'inline-block':'none'; }
   const hc=$('#hchat'), hb=$('#hbadge'); if(hc) hc.style.display=user&&!me?.is_admin?'flex':'none'; if(hb){ hb.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; hb.style.display=TEAM_UNREAD?'inline-block':'none'; }
-  const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?` (${TEAM_UNREAD})`:''; } }
+  const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?` (${TEAM_UNREAD})`:''; } appBadge(); }
 // Fil de discussion (membre ou admin)
 function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit-andelys\.fr[^\s<]*)/gi, u=>{ let tail=''; while(/[.,;:!?)»]$/.test(u)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); }
   const href=/^https?:/i.test(u)?u:'https://'+u, own=/^https?:\/\/(www\.)?covoit-andelys\.fr/i.test(href);

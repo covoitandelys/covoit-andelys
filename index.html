@@ -130,7 +130,7 @@ const POIS = {"Les Andelys":["Gare routière","Lycée Jean Moulin","Collège Rog
  "Gisors":["Gare de Gisors","Collège Pablo Picasso","Collège Victor Hugo"], "Étrépagny":["Collège Louis Anquetin"],
  "Pacy-sur-Eure":["Collège Georges Pompidou"], "Pont-de-l'Arche":["Collège Hyacinthe Langlois"], "Gasny":["Intermarché Gasny"]};
 const arrPois = city => [...(POIS[city]||[]), 'Mairie', 'Centre-ville'];
-function arrChipsHtml(city, inputId){ if(!city||!PLACES[city]) return ''; return `<div class="chips" style="margin-top:4px">${arrPois(city).map(x=>`<button type="button" class="chip" style="padding:4px 10px;font-size:13px" onclick="$('#${inputId}').value='${jsq(x)}';this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===this))">${esc(x)}</button>`).join('')}</div>`; }
+function arrChipsHtml(city, inputId){ if(!city||!PLACES[city]) return ''; const L=arrPois(city); return `<div class="chips" style="margin-top:4px">${L.map((x,i)=>`<button type="button" class="chip${i>=5?' xmore':''}" style="padding:4px 10px;font-size:13px${i>=5?';display:none':''}" onclick="$('#${inputId}').value='${jsq(x)}';this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===this))">${esc(x)}</button>`).join('')}${L.length>5?`<button type="button" class="chip" style="padding:4px 10px;font-size:13px;background:none" onclick="this.parentNode.querySelectorAll('.xmore').forEach(c=>c.style.display='');this.remove()">+ ${L.length-5} autres</button>`:''}</div>`; }
 function arrChips(){ const el=$('#oarc'); if(el) el.innerHTML=arrChipsHtml($('#ot')?.value||'','oap'); }
 const arrGps = t => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t.arrival_point+', '+t.to_place)}`;
 const arrHtml = t => t.arrival_point?`<div class="hint">🏁 Arrivée : <b>${esc(t.arrival_point)}</b> (${esc(t.to_place)}) · <a href="${arrGps(t)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">🧭 Y aller</a></div>`:'';
@@ -169,8 +169,9 @@ const placeInput = (id, val, ph) => `<div class="pwrap"><input id="${id}" value=
 const POPULAR = ['Les Andelys','Vernon','Gaillon','Évreux','Louviers','Rouen','Gisors','Val-de-Reuil'];
 function wirePlace(id, onPick){ const el=$('#'+id), box=$('#sg_'+id); if(!el||!box) return; let tmr, seq=0, last=el.value;
   const hide=()=>{ box.style.display='none'; };
-  const show=(list,msg)=>{ box.innerHTML=list.map(n=>`<button type="button" data-n="${esc(n)}">📍 ${esc(n)}</button>`).join('')+(msg?`<div class="psm">${msg}</div>`:'');
-    box.querySelectorAll('button').forEach(b=>{ b.addEventListener('mousedown',e=>e.preventDefault()); b.onclick=()=>pick(b.dataset.n); });
+  const show=(list,msg)=>{ const mpx=n=>id!=='of'||typeof MEETPOINTS==='undefined'?'':MEETPOINTS.map((x,i)=>[x,i]).filter(([x])=>x.partner&&(x.cities||[]).includes(n)).map(([x,i])=>`<button type="button" data-n="${esc(n)}" data-mp="${i}" style="padding-left:28px">${x.offer?'☕':'🤝'} ${esc(x.name)} <small style="color:var(--m)">· point partenaire</small></button>`).join('');
+    box.innerHTML=list.map(n=>`<button type="button" data-n="${esc(n)}">📍 ${esc(n)}</button>`+mpx(n)).join('')+(msg?`<div class="psm">${msg}</div>`:'');
+    box.querySelectorAll('button').forEach(b=>{ b.addEventListener('mousedown',e=>e.preventDefault()); b.onclick=()=>{ pick(b.dataset.n); if(b.dataset.mp) setTimeout(()=>pickMeet(+b.dataset.mp),60); }; });
     box.style.display=(list.length||msg)?'block':'none'; };
   const pick=n=>{ el.value=n; last=n; hide(); pushPlace(n); onPick&&onPick(n); };
   const local=q=>{ const nq=norm(q); if(!nq) return POPULAR.filter(n=>PLACES[n]);
@@ -217,9 +218,16 @@ const hm = d => d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function dayLabel(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);x.setHours(0,0,0,0);const n=Math.round((x-t)/864e5);
  return n===0?"Aujourd'hui":n===1?'Demain':new Date(d).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});}
 let _qd=null;
+function dateChip(k){ document.querySelectorAll('#odc .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===String(k))); $('#odw').style.display=k==='x'?'':'none';
+  if(k!=='x'){ const d=new Date(); d.setDate(d.getDate()+k); $('#od').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); } else $('#od').focus(); _qd=null; document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on')); }
+function syncDateChips(){ const v=$('#od')?.value; if(!v||!$('#odc')) return; const t=today(), d=new Date(); d.setDate(d.getDate()+1); const tm=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  const k=v===t?'0':v===tm?'1':'x'; document.querySelectorAll('#odc .chip').forEach(c=>c.classList.toggle('on',c.dataset.k===k)); $('#odw').style.display=k==='x'?'':'none'; }
+async function loadHabits(){ const el=$('#ohab'); if(!el||!user) return; const {data}=await sb.from('trips').select('*').eq('driver_id',user.id).order('depart_at',{ascending:false}).limit(60);
+  const seen=new Set(), H=[]; (data||[]).forEach(t=>{ const k=hmK(t); if(!seen.has(k)&&H.length<3){ seen.add(k); H.push(t); } }); window._habits=H; if(!$('#ohab')) return;
+  el.innerHTML=H.length?`<div class="hint" style="margin:0 0 4px"><b>⚡ Mes trajets habituels</b> : un appui et tout est rempli</div><div class="chips">${H.map((t,i)=>`<button type="button" class="chip" style="text-align:left" onclick="window._prefill=window._habits[${i}];applyPrefill()">🔁 ${esc(t.from_place)} → ${esc(t.to_place)} · ${hm(new Date(t.depart_at))}${t.meeting_point?' · '+esc(t.meeting_point.split(' – ')[0]):''}</button>`).join('')}</div>`:''; }
 function quickDepart(min){ _qd=min; const d=new Date(Date.now()+Math.max(min,10)*6e4); d.setMinutes(Math.ceil(d.getMinutes()/5)*5,0,0);
   $('#od').value=new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); $('#oh').value=hm(d);
-  $('#oi')?.classList.add('on'); document.querySelectorAll('.qd').forEach(b=>b.classList.toggle('on', +b.dataset.m===min));
+  $('#oi')?.classList.add('on'); document.querySelectorAll('.qd').forEach(b=>b.classList.toggle('on', +b.dataset.m===min)); syncDateChips();
   toast('Départ à '+hm(d)+' · réservation instantanée activée ⚡'); }
 const soonText = d => { const x=(d-Date.now())/6e4; if(x<0) return ''; if(x<=5) return 'Part maintenant'; const m=Math.round(x); return m<60?`Part dans ${m} min`:m<120?`Part dans 1 h ${String(m-60).padStart(2,'0')}`:''; };
 const dayLong = d => { const t=new Date();t.setHours(0,0,0,0); const x=new Date(d);x.setHours(0,0,0,0); const n=Math.round((x-t)/864e5);
@@ -252,7 +260,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-03a'; let _vChk=0;
+const APP_V='2026-12-03b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -435,47 +443,53 @@ async function render(){
   if (tab==='offer'){
     if (!user) return needLogin(v, 'proposer un trajet');
     meetPick=null;
-    v.innerHTML = `<div id="demand"></div><div class="card"><h3>Proposer un trajet</h3>
-     <label>Départ</label>${placeInput('of','Les Andelys')}
-     <label>Arrivée</label>${placeInput('ot','','Ex : Perriers-sur-Andelle, Gare de Vernon…')}
-     <div class="hint">Toutes les communes de l'Eure et des alentours : commence à taper et choisis dans la liste.</div>
-     <label>🏁 Lieu d'arrivée précis <small style="font-weight:400;color:var(--m)">(facultatif)</small></label><div id="oarc"></div><input id="oap" maxlength="120" placeholder="Ex : gare, lycée, mairie, centre commercial…">
-     <div class="row"><div><label>Date</label><input type="date" id="od" value="${today()}" min="${today()}" onchange="_qd=null;document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'))"></div>
+    v.innerHTML = `<div id="demand"></div><div class="card" style="padding-bottom:6px"><h3>Proposer un trajet</h3>
+     <div id="ohab"></div>
+     <label>📍 Départ</label>${placeInput('of','Les Andelys')}
+     <div id="opart"></div>
+     <input id="omp" maxlength="120" placeholder="Point de rendez-vous (facultatif) : parking de la mairie…" style="margin-top:6px">
+     <button class="btn sec small" type="button" id="omb" style="margin-top:6px" onclick="openMeetMap()">🗺️ Placer sur la carte</button>
+     <label>🏁 Arrivée</label>${placeInput('ot','','Ex : Vernon, Gaillon, Évreux…')}
+     <div id="oarc"></div><input id="oap" maxlength="120" placeholder="Lieu précis (facultatif) : gare, lycée, mairie…" style="margin-top:6px">
+     <label>📅 Quand ?</label>
+     <div class="chips" id="odc"><button type="button" class="chip on" data-k="0" onclick="dateChip(0)">Aujourd'hui</button><button type="button" class="chip" data-k="1" onclick="dateChip(1)">Demain</button><button type="button" class="chip" data-k="x" onclick="dateChip('x')">📆 Autre date</button></div>
+     <div class="row"><div id="odw" style="display:none"><label>Date</label><input type="date" id="od" value="${today()}" min="${today()}" onchange="_qd=null;document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'))"></div>
      <div><label>Heure</label><input type="time" id="oh" value="${nextHour()}" onchange="_qd=null;document.querySelectorAll('.qd').forEach(b=>b.classList.remove('on'))"></div></div>
-     <div class="chips"><button class="chip" id="orc" type="button" onclick="this.classList.toggle('on');$('#orp').style.display=this.classList.contains('on')?'':'none'">🔁 Trajet régulier</button></div>
-     <div class="chips" style="margin-top:6px"><button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button></div>
+     <div class="chips"><span class="hint" style="align-self:center;margin:0">🚀 Je pars :</span>${[[0,'maintenant'],[15,'dans 15 min'],[30,'dans 30 min'],[60,'dans 1 h']].map(([m,l])=>`<button class="chip qd" data-m="${m}" type="button" onclick="quickDepart(${m})">${l}</button>`).join('')}</div>
+     <div class="row"><div><label>👥 Places</label><select id="os">${[1,2,3,4].map(n=>`<option ${n===3?'selected':''}>${n}</option>`).join('')}</select></div>
+     <div><label>💶 Prix / place</label><div id="opx" class="hint" style="margin:10px 0 0">—</div><div id="opw" style="display:none"><input type="number" id="op" step="0.5" min="0" inputmode="decimal"></div></div></div>
+     <div id="opx2"></div>
+     ${(me?.car_model||'').trim()?'':`<div class="note" id="ocar" style="margin-top:10px">🚗 <b>Ton véhicule</b> : tes passagers te reconnaîtront plus facilement.<div class="row" style="margin-top:6px"><div><input id="ocm" maxlength="40" placeholder="Modèle (ex : Peugeot 308)"></div><div><input id="occ" maxlength="20" placeholder="Couleur"></div></div></div>`}
+     <div class="chips" style="margin-top:10px"><button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button>
+       <button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button>
+       <button class="chip" id="orc" type="button" onclick="this.classList.toggle('on');$('#orp').style.display=this.classList.contains('on')?'':'none'">🔁 Trajet régulier</button></div>
      <div id="oretp" style="display:none" class="note">Heure du retour (même jour, trajet inverse) :<input type="time" id="oret" value="17:30" style="margin-top:6px"><div class="hint">Le retour est publié en même temps, avec les mêmes places, options et prix. Son point de rendez-vous est ton lieu d'arrivée précis (si tu en as mis un). Les passagers voient « ↩️ Retour possible ».</div></div>
      <div id="orp" style="display:none" class="note">Répéter ce trajet chaque :<div class="chips">${['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'].map((j,i)=>`<button class="chip ord${i<5?' on':''}" type="button" data-d="${(i+1)%7}" onclick="this.classList.toggle('on')">${j}</button>`).join('')}</div>
        <label>Pendant</label><select id="orw"><option value="1">1 semaine</option><option value="2" selected>2 semaines</option><option value="4">4 semaines</option></select>
        <div class="hint">Un trajet est publié pour chaque jour choisi, à la même heure. Tu peux en supprimer un à tout moment.</div></div>
-     <div class="chips"><span class="hint" style="align-self:center;margin:0">🚀 Je pars :</span>${[[0,'maintenant'],[15,'dans 15 min'],[30,'dans 30 min'],[60,'dans 1 h']].map(([m,l])=>`<button class="chip qd" data-m="${m}" type="button" onclick="quickDepart(${m})">${l}</button>`).join('')}</div>
-     <div class="row"><div><label>Places</label><select id="os">${[1,2,3,4].map(n=>`<option ${n===3?'selected':''}>${n}</option>`).join('')}</select></div>
-     <div><label>Prix / place (€)</label><input type="number" id="op" step="0.5" min="0" inputmode="decimal"></div></div>
-     <div class="hint" id="oh2"></div>
-     <label>Message (facultatif)</label><input id="on" maxlength="200" placeholder="Ex : départ place Nicolas Poussin">
+     <details class="dgrp" style="margin-top:10px"><summary><b>⚙️ Options</b> <small style="color:var(--m)">(facultatif : message, bagages, animaux, passagers sur ta route…)</small></summary>
+     <label>Message</label><input id="on" maxlength="200" placeholder="Ex : je pars du parking derrière la mairie">
      <label>Bagages</label><select id="olg"><option value="none">🚫 Pas de bagage</option><option value="small" selected>🎒 Petit bagage (sac, cabas)</option><option value="large">🧳 Valise acceptée</option></select>
-     <label>Point de rendez-vous</label><div id="opart"></div>
-     <input id="omp" maxlength="120" placeholder="Ex : parking de la mairie, devant la pharmacie">
-     <button class="btn sec small" type="button" id="omb" style="margin-top:8px" onclick="openMeetMap()">🗺️ Placer sur la carte</button>
-     <div class="chips"><button class="chip" id="opt" onclick="this.classList.toggle('on')">🐾 Animaux acceptés</button><button class="chip" id="om2" onclick="this.classList.toggle('on')">💺 Max 2 à l'arrière</button>
-     <button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button></div>
+     <div class="chips"><button class="chip" id="opt" onclick="this.classList.toggle('on')">🐾 Animaux acceptés</button><button class="chip" id="om2" onclick="this.classList.toggle('on')">💺 Max 2 à l'arrière</button></div>
      <label>↪️ Prendre des passagers sur ma route ?</label>${dtChips('odt',dtDefault())}
      <div class="hint">Tu pourras prendre des passagers autour de ton départ et sur ta route. Tu acceptes ou refuses à chaque fois.</div>
      <div class="hint">⚡ <b>Instantanée</b> : tes passagers réservent sans attendre ta réponse, donc plus de réservations. Tu es prévenu et tu peux annuler si besoin. Sans elle, tu acceptes ou refuses chaque demande.</div>
+     <div id="oh2" class="hint"></div></details>
      <div class="note">⚖️ Covoiturage = <b>partage des frais</b>. Uniquement des trajets que tu fais <b>pour toi-même</b>, prix plafonné, ${MAX_DAY} trajets max par jour. Le trajet est toujours non-fumeur.</div>
      ${me?.verified?'':`<div class="note warn">🪪 <b>Ton profil n'est pas encore vérifié.</b> Tes trajets n'affichent pas encore le badge : les passagers réservent bien plus volontiers avec un conducteur ✓ Vérifié. <button class="link" onclick="go('profile');setTimeout(()=>$('#vcard')?.scrollIntoView({block:'center'}),600)">Obtenir le badge (2 min)</button></div>`}
      ${isMicro(me?.car_model)?'<div class="note">🚙 <b>Voiturette sans permis :</b> 1 passager maximum, trajets locaux uniquement (45 km/h, pas de voie rapide).</div>':''}
      ${me?.verified?'':`<label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:14px;margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px"><input type="checkbox" id="ocert" style="width:22px;height:22px;flex:none;margin-top:1px"> <span>✍️ ${CERT_TXT}</span></label>`}
-     <button class="btn" id="pub" onclick="publish()">Publier le trajet</button></div>`;
+     <div style="position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:5;background:linear-gradient(rgba(255,255,255,0),#fff 30%);padding:14px 0 4px;margin-top:6px"><button class="btn" id="pub" style="margin:0;box-shadow:0 4px 14px rgba(15,118,110,.35)" onclick="publish()">🚗 Publier le trajet</button></div></div>`;
     const upd = () => { const a=$('#of').value,b=$('#ot').value,s=+$('#os').value;
-      if (!PLACES[a]||!PLACES[b]){ $('#oh2').textContent='Choisis le départ et l\'arrivée pour calculer le prix.'; return; }
-      if (a===b){ $('#oh2').textContent='Choisis deux communes différentes.'; return; }
+      if (!PLACES[a]||!PLACES[b]){ $('#oh2').textContent='Choisis le départ et l\'arrivée pour calculer le prix.'; $('#opx').textContent='Choisis le départ et l\'arrivée'; $('#opx2').innerHTML=''; return; }
+      if (a===b){ $('#oh2').textContent='Choisis deux communes différentes.'; $('#opx').textContent='—'; $('#opx2').innerHTML=''; return; }
       const p=suggested(a,b,s), mx=maxPrice(a,b,s); $('#op').value=Math.min(p,mx);
-      $('#oh2').innerHTML = `${km(a,b)} km · prix conseillé <b>${eur(Math.min(p,mx))}</b> · minimum <b>${eur(minPrice(a,b,s))}</b> · maximum légal <b>${eur(mx)}</b> par passager<br><small>${(v=>`⛽ ${km(a,b)} km × ${String(v.c).replace('.',',')} ${v.unit}/100 × ${eur(v.price)}/${v.unit} = ${eur(fuelCost(a,b))} ÷ 2 (vous + 1 passager)<br>${v.unit==='kWh'?'🔌 électrique : recharge estimée à domicile':FUELP?`prix moyen ${v.f==='gpl'?'du GPL':v.f==='diesel'?'du diesel':'de l\'essence'} dans l'Eure au ${new Date(FUELP.updated_at).toLocaleDateString('fr-FR')}`:'prix moyen estimé'} · ${v.micro?'voiturette':FUEL_NAME[v.f]+', voiture '+(me?.car_size||'moyenne')} <button class="link" style="font-size:inherit" onclick="go('profile');setTimeout(()=>$('#pfuel')?.scrollIntoView({block:'center'}),500)">modifier</button>`)(vehicle())}</small><div id="oest"></div><div id="odem"></div>`; routeHint(a,b,'odem','offer'); };
+      $('#oh2').innerHTML = `${km(a,b)} km · prix conseillé <b>${eur(Math.min(p,mx))}</b> · minimum <b>${eur(minPrice(a,b,s))}</b> · maximum légal <b>${eur(mx)}</b> par passager<br><small>${(v=>`⛽ ${km(a,b)} km × ${String(v.c).replace('.',',')} ${v.unit}/100 × ${eur(v.price)}/${v.unit} = ${eur(fuelCost(a,b))} ÷ 2 (vous + 1 passager)<br>${v.unit==='kWh'?'🔌 électrique : recharge estimée à domicile':FUELP?`prix moyen ${v.f==='gpl'?'du GPL':v.f==='diesel'?'du diesel':'de l\'essence'} dans l'Eure au ${new Date(FUELP.updated_at).toLocaleDateString('fr-FR')}`:'prix moyen estimé'} · ${v.micro?'voiturette':FUEL_NAME[v.f]+', voiture '+(me?.car_size||'moyenne')} <button class="link" style="font-size:inherit" onclick="go('profile');setTimeout(()=>$('#pfuel')?.scrollIntoView({block:'center'}),500)">modifier</button>`)(vehicle())}</small>`; $('#opx').innerHTML=`<b style="font-size:17px;color:var(--t)">${eur(+$('#op').value||0)}</b> conseillé ✓ <button class="link" style="font-size:inherit" onclick="$('#opw').style.display='';$('#opx').style.display='none';$('#op').focus()">Modifier</button>`;
+      $('#opx2').innerHTML=`<div class="hint" style="margin:4px 0 0">${km(a,b)} km · <button class="link" style="font-size:inherit" onclick="const d=this.closest('.card').querySelector('details.dgrp'); d.open=true; $('#oh2').scrollIntoView({block:'center'})">Voir le détail du prix</button></div><div id="oest"></div><div id="odem"></div>`; routeHint(a,b,'odem','offer'); };
     const est = () => { const el=$('#oest'); if(!el) return; const p=+$('#op').value||0, s=+$('#os').value; if(!p||!$('#oh2 b')){ el.innerHTML=''; return; }
       el.innerHTML=`<div class="hint" style="margin-top:6px">💶 Tu récupères de <b>${eur(p)}</b> (1 passager) à <b>${eur(p*s)}</b> (${s} passager${s>1?'s':''}) par trajet · <button class="link" style="font-size:inherit" onclick="openEstim()">Voir l'estimation ›</button></div>`; };
     const upd2 = () => { if(!$('#of')) return; upd(); est(); meetChips(); arrChips(); };
-    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=est; _qd=null; upd2(); loadDemand().then(upd2); if(window._prefill) applyPrefill();
+    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=est; _qd=null; upd2(); loadDemand().then(upd2); loadHabits(); if(window._prefill) applyPrefill();
     document.querySelectorAll('#orc,#oretc,.ord').forEach(x=>x.addEventListener('click',()=>setTimeout(est,0))); $('#orw').onchange=est;
   }
 
@@ -946,7 +960,8 @@ function applyPrefill(){ const t=window._prefill; if(!t||!$('#of')) return; wind
   setTimeout(()=>{ if(!$('#of')) return; $('#op').value=t.price; $('#on').value=t.note||''; $('#olg').value=t.luggage||'small'; $('#oap').value=t.arrival_point||'';
     [['#ow',t.women_only],['#oi',t.instant],['#opt',t.pets],['#om2',t.max2_back]].forEach(([k,v])=>$(k)?.classList.toggle('on',!!v));
     if(t.meeting_point){ $('#omp').value=t.meeting_point; meetPick=t.meet_lat?{lat:t.meet_lat,lng:t.meet_lng}:null; try{ meetBtn(); meetChips(); }catch(e){} }
-    toast('🔁 Trajet prérempli : vérifie la date et l\'heure, puis publie'); $('#od').scrollIntoView({block:'center'}); },300); }
+    syncDateChips(); if($('#opx')) $('#opx').innerHTML=`<b style="font-size:17px;color:var(--t)">${eur(t.price)}</b> ✓ <button class="link" style="font-size:inherit" onclick="$('#opw').style.display='';$('#opx').style.display='none';$('#op').focus()">Modifier</button>`;
+    toast('🔁 Trajet prérempli : vérifie la date et l\'heure, puis publie'); $('#odc').scrollIntoView({block:'center'}); },300); }
 async function saveArrival(t){ const v=($('#ed_ap')?.value||'').trim().slice(0,120); if(v===(t.arrival_point||'')) return null; const {error}=await sb.rpc('set_trip_arrival',{p_trip:t.id,p_arrival:v}); return error; }
 // ---- Admin : relancer un membre / fiche trajet
 async function relance(emails, uids, name, ids){ const T=[]; for(const id of (ids||[])){ const t=await getTrip(id); if(t) T.push(t); }
@@ -1052,6 +1067,8 @@ async function publish(){
     if(!dates.length) return toast('Aucune date à venir pour ces jours');
   }
   if(!me?.verified && !$('#ocert')?.checked) return toast('Coche la case « Je certifie… » pour publier');
+  if($('#ocm')){ const cm=$('#ocm').value.trim(), cc=$('#occ').value.trim(); if(!cm){ $('#ocm').focus(); return toast('🚗 Indique le modèle de ta voiture'); }
+    const {error:ve}=await sb.from('profiles').update({car_model:cm,car_color:cc||null}).eq('id',user.id); if(ve) return toast(errMsg(ve)); me.car_model=cm; me.car_color=cc||null; }
   let rets=[]; if($('#oretc')?.classList.contains('on')){ const [rh,rm]=($('#oret').value||'').split(':').map(Number); if(isNaN(rh)) return toast('Indique l\'heure du retour');
     rets=dates.map(d=>{ const r=new Date(d); r.setHours(rh,rm||0,0,0); return r; });
     if(rets.some((r,i)=>r<=dates[i])) return toast('L\'heure du retour doit être après l\'heure de l\'aller'); }
@@ -2391,9 +2408,9 @@ async function loadDemand(){
   const el=$('#demand'); if(!el) return;
   const top=demandCache.slice(0,5); if(!top.length){ el.innerHTML=''; return; }
   const total=demandCache.reduce((n,d)=>n+Number(d.n),0);
-  el.innerHTML=`<div class="card" style="border:2px solid var(--g)"><h3>🙋 Des passagers cherchent un conducteur</h3>
-    <div class="hint">${total} alerte${total>1?'s':''} active${total>1?'s':''}. Publie l'un de ces trajets : ils seront prévenus aussitôt.</div>
-    ${top.map((d,i)=>`<div class="meta"><span><b>${esc(d.from_place||'Partout')} → ${esc(d.to_place||'Partout')}</b><br><small class="hint">${SLOT_TXT[d.slot]||''} · ${d.n} passager${d.n>1?'s':''}</small></span><button class="btn small" onclick="useDemand(${i})">Proposer</button></div>`).join('')}</div>`;
+  el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px"><summary><b>🙋 ${total} passager${total>1?'s cherchent':' cherche'} un trajet</b> · <span style="color:var(--g)">Voir</span></summary>
+    <div class="hint">Publie l'un de ces trajets : ils seront prévenus aussitôt.</div>
+    ${top.map((d,i)=>`<div class="meta"><span><b>${esc(d.from_place||'Partout')} → ${esc(d.to_place||'Partout')}</b><br><small class="hint">${SLOT_TXT[d.slot]||''} · ${d.n} passager${d.n>1?'s':''}</small></span><button class="btn small" onclick="useDemand(${i})">Proposer</button></div>`).join('')}</details>`;
 }
 
 

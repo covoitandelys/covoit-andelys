@@ -16,7 +16,7 @@ self.addEventListener('push', (e) => {
     body, icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || ('m:' + title + '|' + body).slice(0, 200),
     renotify: resa, vibrate: resa ? [300, 120, 300, 120, 300] : [200], requireInteraction: ask, timestamp: Date.now(),
     actions: ask ? [{ action: 'open', title: '👀 Voir la demande' }] : [],
-    data: { url: d.url || './' },
+    data: { url: d.url || (/à relancer/.test(txt) ? './?admin=dem' : './') }, // rappel admin de 8h : ouvre l'onglet Recherches
   };
   const badge = (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : null; // pastille sur l'icône
   e.waitUntil(Promise.all([self.registration.showNotification(title, opts), badge]));

@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-04c'; let _vChk=0;
+const APP_V='2026-12-04d'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -356,8 +356,8 @@ async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('sen
   if(error) return toast(/send_test_push/.test(error.message||'')?'Test indisponible pour le moment':errMsg(error));
   toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
-function goTo(g){ if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const el=$(g==='vehicule'?'#pcm':'#nbtn'); if(!el) return; el.scrollIntoView({behavior:'smooth',block:'center'});
-  el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else toast('👇 Appuie sur « Activer les notifications »'); },450); }
+function goTo(g){ if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const nb=$('#nbtn'), el=g==='vehicule'?$('#pcm'):(nb&&nb.offsetParent?nb:$('#ntest')); if(!el||!el.offsetParent&&g!=='vehicule') return; el.scrollIntoView({behavior:'smooth',block:'center'});
+  el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else if(el===nb) toast('👇 Appuie sur « Activer les notifications »'); },450); }
 function toastAct(txt, act){ let el=document.getElementById('tact'); if(!el){ el=document.createElement('button'); el.id='tact'; el.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:14px;padding:14px 16px;background:#0f766e;color:#fff;font:inherit;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer'; document.body.appendChild(el); }
   el.innerHTML=esc(txt)+' <span style="float:right">Voir →</span>'; el.onclick=()=>{ el.remove(); (new Function(act))(); }; clearTimeout(el._t); el._t=setTimeout(()=>el.remove(),7000); }
 let _seenT=0; function touchSeen(force){ if(!user||document.hidden||(!force&&Date.now()-_seenT<6e4)) return; _seenT=Date.now(); sb.rpc('touch_seen').then(()=>{},()=>{}); }
@@ -662,10 +662,10 @@ async function render(){
       <div class="pttl">Réglages</div>
       <details class="card dgrp psec" id="sec-notif" ontoggle="psecT(this)"><summary><b>🔔 Notifications</b> <small style="color:var(--m);font-weight:400">· <span id="nsum">…</span></small></summary><div class="hint" id="nstate">Reçois une alerte sur ton téléphone pour les demandes, réponses, messages et nouveaux trajets.</div>
         <button class="btn" id="nbtn" onclick="enablePush()">🔔 Activer les notifications</button>
-        <button class="btn sec small" id="ntest" style="display:none" onclick="testPush(this)">🧪 M'envoyer une notification de test</button>
+        <button class="btn" id="ntest" style="display:none" onclick="testPush(this)">🧪 M'envoyer une notification de test</button>
         ${BATTERY_HELP}
         <button class="btn sec" id="ibtn" onclick="installApp()">📲 Installer l'appli sur mon téléphone</button>
-        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:12px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label></details>
+        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:12px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label><div style="text-align:center;margin-top:14px"><button class="link" id="noff" style="display:none;color:var(--m);font-size:13px" onclick="offPushSheet()">🔕 Désactiver les notifications</button></div></details>
       <details class="card dgrp psec" id="sec-alert" ontoggle="psecT(this)"><summary><b>🔍 Mes alertes trajet</b> <small style="color:var(--m);font-weight:400">· <span id="asum">…</span></small></summary><div id="alerts"><div class="hint">Chargement…</div></div><button class="btn sec small" onclick="openAlert()">+ Créer une alerte</button></details>
       <details class="card dgrp psec" id="sec-help" ontoggle="psecT(this)"><summary><b>❓ Aide</b> <small style="color:var(--m);font-weight:400">· questions, problème</small></summary>${infoCard().replace('<div class="card">','<div>')}<button class="btn sec" onclick="openBug()">🐞 Signaler un problème technique</button>${legalLinks()}<div class="hint" style="text-align:center">Version ${APP_V} · Connecté avec ${esc(user.email)}</div></details>
       <button class="btn sec" onclick="logout()">Se déconnecter</button><div style="text-align:center;margin:6px 0 20px"><button class="link" style="color:#b91c1c" onclick="askDeleteAccount()">Supprimer mon compte</button></div>`;
@@ -1700,7 +1700,7 @@ async function pushState(){
     bt.style.display='none'; return; }
   const reg = swReg || await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
   if($('#ntest')) $('#ntest').style.display=sub && Notification.permission==='granted'?'':'none';
-  if(sub && Notification.permission==='granted'){ st.innerHTML=''; bt.textContent='🔕 Désactiver les notifications'; bt.className='btn sec'; bt.onclick=disablePush; }
+  if(sub && Notification.permission==='granted'){ st.innerHTML=''; bt.style.display='none'; if($('#noff')) $('#noff').style.display=''; }
   else if(Notification.permission==='denied'){ st.innerHTML='Les notifications sont bloquées. Autorise-les dans les réglages du navigateur (🔒 à gauche de l\'adresse → Notifications).'; bt.style.display='none'; }
 }
 async function enablePush(){
@@ -1722,6 +1722,7 @@ async function syncPush(){ try{
   if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(VAPID_PUBLIC)});
   const j = sub.toJSON(); await sb.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
 }catch(_){} }
+function offPushSheet(){ sheet(`<h2>🔕 Désactiver les notifications ?</h2><div class="note warn">Tu ne seras plus prévenu des <b>demandes de réservation</b>, des réponses ni des messages. Les demandes sans réponse expirent.</div><button class="btn" onclick="closeSheet()">Garder les notifications</button><button class="btn sec" onclick="closeSheet();disablePush()">Désactiver quand même</button>`); }
 async function disablePush(){ try{ localStorage.setItem('covoit_push_off','1'); }catch(_){} const reg=swReg||await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
   if(sub){ await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } toast('Notifications désactivées'); render(); }
 function ibarGet(){ try{ return JSON.parse(localStorage.getItem('ibar2')||'{"n":0,"until":0,"inst":false}'); }catch(e){ return {n:0,until:0,inst:false}; } }

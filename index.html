@@ -234,6 +234,7 @@ function dayLabel(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d);
 let _qd=null;
 const sm = x => ` <small style="color:var(--m);font-weight:400">· ${x}</small>`;
 function psecT(d){ const S=new Set(window._psec||[]); d.open?S.add(d.id):S.delete(d.id); window._psec=[...S]; }
+function goProf(sec,el){ go('profile'); setTimeout(()=>psecGo(sec,el),350); }
 function psecGo(id, elId){ const d=document.getElementById(id); if(!d) return; d.open=true; psecT(d); setTimeout(()=>{ const el=elId&&document.getElementById(elId); (el&&el.offsetParent?el:d).scrollIntoView({behavior:'smooth',block:'center'}); },80); }
 const BATTERY_HELP = `<details class="dgrp" style="margin:10px 0"><summary style="font-size:14px">🔋 <b>Tu ne reçois rien quand l'appli est fermée ?</b></summary><div class="hint" style="font-size:14px">Ton téléphone met sans doute Chrome en veille pour économiser la batterie. Dans les <b>Paramètres</b> du téléphone :<br>
 • <b>Xiaomi / Redmi / Poco</b> : Applications → Gérer les applications → <b>Chrome</b> → Économiseur de batterie → <b>Pas de restrictions</b>, et désactive « Interrompre l'activité de l'application si elle n'est pas utilisée ».<br>
@@ -296,7 +297,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-07a'; let _vChk=0;
+const APP_V='2026-12-07b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -541,7 +542,7 @@ async function render(){
      <div class="hint">⚡ <b>Instantanée</b> : tes passagers réservent sans attendre ta réponse, donc plus de réservations. Tu es prévenu et tu peux annuler si besoin. Sans elle, tu acceptes ou refuses chaque demande.</div>
      <div id="oh2" class="hint"></div></details>
      <div class="note">⚖️ Covoiturage = <b>partage des frais</b>. Uniquement des trajets que tu fais <b>pour toi-même</b>, prix plafonné, ${MAX_DAY} trajets max par jour. Le trajet est toujours non-fumeur.</div>
-     ${me?.verified?'':`<div class="note warn">🪪 <b>Ton profil n'est pas encore vérifié.</b> Tes trajets n'affichent pas encore le badge : les passagers réservent bien plus volontiers avec un conducteur ✓ Vérifié. <button class="link" onclick="go('profile');setTimeout(()=>$('#vcard')?.scrollIntoView({block:'center'}),600)">Obtenir le badge (2 min)</button></div>`}
+     ${me?.verified?'':`<div class="note warn">🪪 <b>Ton profil n'est pas encore vérifié.</b> Tes trajets n'affichent pas encore le badge : les passagers réservent bien plus volontiers avec un conducteur ✓ Vérifié. <button class="link" onclick="goProf('sec-verif','vcard')">Obtenir le badge (2 min)</button></div>`}
      ${isMicro(me?.car_model)?'<div class="note">🚙 <b>Voiturette sans permis :</b> 1 passager maximum, trajets locaux uniquement (45 km/h, pas de voie rapide).</div>':''}
      ${me?.verified?'':`<label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:14px;margin-top:12px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px"><input type="checkbox" id="ocert" style="width:22px;height:22px;flex:none;margin-top:1px"> <span>✍️ ${CERT_TXT}</span></label>`}
      <div style="position:sticky;bottom:calc(74px + env(safe-area-inset-bottom));z-index:5;background:linear-gradient(rgba(255,255,255,0),#fff 30%);padding:14px 0 4px;margin-top:6px"><div id="orecap" class="hint" style="text-align:center;margin:0 0 6px;color:var(--t)"></div><button class="btn" id="pub" style="margin:0;box-shadow:0 4px 14px rgba(15,118,110,.35)" onclick="publish()">🚗 Publier le trajet</button></div></div>`;
@@ -549,7 +550,7 @@ async function render(){
       if (!PLACES[a]||!PLACES[b]){ $('#oh2').textContent='Choisis le départ et l\'arrivée pour calculer le prix.'; $('#opx').textContent='Choisis le départ et l\'arrivée'; $('#opx2').innerHTML=''; return; }
       if (a===b){ $('#oh2').textContent='Choisis deux communes différentes.'; $('#opx').textContent='—'; $('#opx2').innerHTML=''; return; }
       const p=suggested(a,b,s), mx=maxPrice(a,b,s); $('#op').value=Math.min(p,mx);
-      $('#oh2').innerHTML = `${km(a,b)} km · prix conseillé <b>${eur(Math.min(p,mx))}</b> · minimum <b>${eur(minPrice(a,b,s))}</b> · maximum légal <b>${eur(mx)}</b> par passager<br><small>${(v=>`⛽ ${km(a,b)} km × ${String(v.c).replace('.',',')} ${v.unit}/100 × ${eur(v.price)}/${v.unit} = ${eur(fuelCost(a,b))} ÷ 2 (vous + 1 passager)<br>${v.unit==='kWh'?'🔌 électrique : recharge estimée à domicile':FUELP?`prix moyen ${v.f==='gpl'?'du GPL':v.f==='diesel'?'du diesel':'de l\'essence'} dans l'Eure au ${new Date(FUELP.updated_at).toLocaleDateString('fr-FR')}`:'prix moyen estimé'} · ${v.micro?'voiturette':FUEL_NAME[v.f]+', voiture '+(me?.car_size||'moyenne')} <button class="link" style="font-size:inherit" onclick="go('profile');setTimeout(()=>$('#pfuel')?.scrollIntoView({block:'center'}),500)">modifier</button>`)(vehicle())}</small>`; const r=$('#opr'); r.min=minPrice(a,b,s); r.max=mx; r.value=$('#op').value; r.dataset.rec=Math.min(p,mx); priceLbl();
+      $('#oh2').innerHTML = `${km(a,b)} km · prix conseillé <b>${eur(Math.min(p,mx))}</b> · minimum <b>${eur(minPrice(a,b,s))}</b> · maximum légal <b>${eur(mx)}</b> par passager<br><small>${(v=>`⛽ ${km(a,b)} km × ${String(v.c).replace('.',',')} ${v.unit}/100 × ${eur(v.price)}/${v.unit} = ${eur(fuelCost(a,b))} ÷ 2 (vous + 1 passager)<br>${v.unit==='kWh'?'🔌 électrique : recharge estimée à domicile':FUELP?`prix moyen ${v.f==='gpl'?'du GPL':v.f==='diesel'?'du diesel':'de l\'essence'} dans l'Eure au ${new Date(FUELP.updated_at).toLocaleDateString('fr-FR')}`:'prix moyen estimé'} · ${v.micro?'voiturette':FUEL_NAME[v.f]+', voiture '+(me?.car_size||'moyenne')} <button class="link" style="font-size:inherit" onclick="goProf('sec-car','pfuel')">modifier</button>`)(vehicle())}</small>`; const r=$('#opr'); r.min=minPrice(a,b,s); r.max=mx; r.value=$('#op').value; r.dataset.rec=Math.min(p,mx); priceLbl();
       $('#opx2').innerHTML=`<div class="hint" style="display:flex;justify-content:space-between;margin:0"><span>Min ${eur(minPrice(a,b,s))}</span><span>👍 ${eur(Math.min(p,mx))}</span><span>Max ${eur(mx)}</span></div><div class="hint" style="margin:2px 0 0">${km(a,b)} km · <button class="link" style="font-size:inherit" onclick="const d=this.closest('.card').querySelector('details.dgrp'); d.open=true; $('#oh2').scrollIntoView({block:'center'})">Voir le détail du prix</button></div><div id="oest"></div><div id="odem"></div>`; routeHint(a,b,'odem','offer'); };
     const est = () => { const el=$('#oest'); if(!el) return; const p=+$('#op').value||0, s=+$('#os').value; if(!p||!$('#oh2 b')){ el.innerHTML=''; return; }
       el.innerHTML=`<div class="hint" style="margin-top:6px">💶 Tu récupères de <b>${eur(p)}</b> (1 passager) à <b>${eur(p*s)}</b> (${s} passager${s>1?'s':''}) par trajet · <button class="link" style="font-size:inherit" onclick="openEstim()">Voir l'estimation ›</button></div>`; };
@@ -1005,8 +1006,8 @@ async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).maybeSingle();
   if(data) tripsCache.push(data); return data; }
 async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Trajet introuvable');
-  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Je fais ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h').replace(/^0(?=\d)/,'')}. Il me reste ${left} place${left>1?'s':''} à ${eur(t.price)} : partageons les frais !\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`;
-  return shareWithImage({k:'trip',me:1,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
+  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), mine=!!user&&t.driver_id===user.id, hh=hm(d).replace(':','h').replace(/^0(?=\d)/,''), txt=!mine?`🚗 Une place libre près de chez vous ! Un conducteur fait ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hh}. Il reste ${left} place${left>1?'s':''} à ${eur(t.price)}.\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`:`🚗 Je fais ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h').replace(/^0(?=\d)/,'')}. Il me reste ${left} place${left>1?'s':''} à ${eur(t.price)} : partageons les frais !\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`;
+  return shareWithImage({k:'trip',me:mine?1:0,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
 function shareNeed(de,vers,quand,j,js,h,c){ const url=demUrl({de,vers,j:j||'',js:(js||'').split(',').map(Number).filter(Boolean),h:(h||'').slice(0,5),c:c||'tous',n:1}).replace('s=a','s=m'), txt=`🙏 J'ai besoin de vous ! Je cherche quelqu'un qui fait ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites déjà ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : je serai prévenu(e) tout de suite et on partage les frais.\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet. Merci ! 👇`;
   return shareWithImage({k:'need',me:1,de,vers,l1:quand||'',n:1}, txt, url); }
 const INV_TXT="Je fais du covoiturage avec Covoit' Andelys 🚗 : des trajets autour des Andelys, Vernon et Gaillon pour quelques euros. Inscription gratuite 👉";
@@ -1274,7 +1275,7 @@ async function publish(){
     if(!vr||vr.status==='refused') return setTimeout(()=>sheet(`<h2>Bravo, ton trajet est en ligne ! 🚗</h2>
       <div class="hint">Dernière étape pour trouver des passagers plus facilement : le <b>badge ✓ Vérifié</b>.</div>
       <div class="note">📄 Envoie ta pièce d'identité, ton permis et ton attestation d'assurance. Nous les contrôlons rapidement, puis ils sont <b>supprimés</b>. Tes trajets afficheront le badge ✓ Vérifié.</div>
-      <button class="btn" onclick="closeSheet();go('profile');setTimeout(()=>$('#vcard')?.scrollIntoView({block:'center'}),600)">✓ Obtenir mon badge</button>
+      <button class="btn" onclick="closeSheet();goProf('sec-verif','vcard')">✓ Obtenir mon badge</button>
       <button class="btn sec" onclick="closeSheet()">Plus tard</button>${firstId?`<button class="link" style="width:100%;margin-top:8px" onclick="shareTrip('${firstId}')">🔗 Partager mon trajet sur Facebook</button>`:''}`),900); }
   const _mpx=meetOf(base.meeting_point||''); const _recap=`<div class="hint">✅ ${esc(a)} → ${esc(b)}${arr?' · 🏁 '+esc(arr):''}${base.meeting_point?`<br>📍 RDV : <b>${esc(_mpx?_mpx.name:base.meeting_point)}</b>${_mpx&&_mpx.offer?` · ☕ ${esc(_mpx.offer)} pour toi et tes passagers le jour du trajet`:''}`:''}</div>`;
   if(firstId) setTimeout(()=>sheet(`<h2>🎉 Ton trajet est en ligne !</h2>${_recap}<div class="note">Partage-le dans tes groupes Facebook ou par mail : les passagers arrivent <b>directement sur ton trajet</b>, prêts à réserver.</div>
@@ -2031,7 +2032,7 @@ async function checkCert(){ try{ if(!user||!me) return;
     if(Date.now()-last>3*864e5 && $('#bg').style.display!=='flex'){ const {data:rq}=await sb.from('verif_requests').select('status').eq('user_id',user.id).maybeSingle();
       if(rq?.status!=='pending'){ try{ localStorage.setItem('covoit_badge_nag',Date.now()); }catch(e){}
         sheet(`<h3>⌛ Ton badge ✓ Vérifié ${me.verified?'expire le '+fdate(me.verified_until):'a expiré'}</h3><p class="hint">Envoie ta nouvelle attestation d'assurance (une seule photo, 1 minute) pour ${me.verified?'le garder':'le retrouver'}.</p>
-          <button class="btn" onclick="closeSheet();go('profile');setTimeout(()=>$('#vcard')?.scrollIntoView({block:'center'}),600)">Renouveler maintenant</button><button class="btn sec" onclick="closeSheet()">Plus tard</button>`); return; } } }
+          <button class="btn" onclick="closeSheet();goProf('sec-verif','vcard')">Renouveler maintenant</button><button class="btn sec" onclick="closeSheet()">Plus tard</button>`); return; } } }
   if(me.verified) return;
   const {count}=await sb.from('trips').select('id',{count:'exact',head:true}).eq('driver_id',user.id).gt('depart_at',new Date().toISOString()).is('driver_cert_at',null);
   if(!count) return; if($('#bg').style.display==='flex') return setTimeout(checkCert,8000);
@@ -2628,17 +2629,17 @@ async function checklistItems(role){
   if(role!=='passenger'){
     const {count:nt} = await sb.from('trips').select('id',{count:'exact',head:true}).eq('driver_id',user.id);
     items.push(
-      {ic:'🚗', t:'Ajouter mon véhicule', d:'Modèle et couleur : les passagers te reconnaissent', ok:!!me?.car_model, go:"closeSheet();go('profile');setTimeout(()=>$('#pcm')?.scrollIntoView({block:'center'}),400)"},
+      {ic:'🚗', t:'Ajouter mon véhicule', d:'Modèle et couleur : les passagers te reconnaissent', ok:!!me?.car_model, go:"closeSheet();goProf('sec-car','pcm')"},
       {ic:'🔁', t:'Publier mon trajet habituel', d:'Un « trajet régulier » couvre toute la semaine en une fois', ok:(nt||0)>0, go:"closeSheet();setMode('driver')"},
-      {ic:'🪪', t:'Obtenir le badge Vérifié', d:'Les passagers réservent plus volontiers. Documents supprimés après contrôle', ok:!!me?.verified, go:"closeSheet();go('profile');setTimeout(()=>$('#vcard')?.scrollIntoView({block:'center'}),600)"});
+      {ic:'🪪', t:'Obtenir le badge Vérifié', d:'Les passagers réservent plus volontiers. Documents supprimés après contrôle', ok:!!me?.verified, go:"closeSheet();goProf('sec-verif','vcard')"});
   }
   if(role!=='driver'){
     const {count:na} = await sb.from('trip_alerts').select('id',{count:'exact',head:true});
     items.push({ic:'🔔', t:'Créer une alerte trajet', d:'Sois prévenu dès qu\'un trajet correspond', ok:(na||0)>0, go:"closeSheet();openAlert()"});
   }
   items.push(
-    {ic:'📷', t:'Ajouter une photo', d:'Facultatif, mais ça rassure', ok:!!me?.avatar_url, go:"closeSheet();go('profile')"},
-    {ic:'📳', t:'Activer les notifications', d:'Demandes, réponses et messages en direct', ok:notifOn, go:"closeSheet();go('profile');setTimeout(enablePush,500)"},
+    {ic:'📷', t:'Ajouter une photo', d:'Facultatif, mais ça rassure', ok:!!me?.avatar_url, go:"closeSheet();goProf('sec-prof')"},
+    {ic:'📳', t:'Activer les notifications', d:'Demandes, réponses et messages en direct', ok:notifOn, go:"closeSheet();goProf('sec-notif','nbtn')"},
     {ic:'📲', t:'Installer l\'appli', d:'Une icône sur ton écran d\'accueil', ok:isStandalone(), go:"closeSheet();installApp()"},
     {ic:'👍', t:'Suivre la page Facebook', d:'Nouveautés, trajets et entraide du coin', ok:fbDone(), go:"openFB();closeSheet()"});
   return items;

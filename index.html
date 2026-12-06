@@ -58,7 +58,7 @@ nav button span{display:block;font-size:22px}nav button.on{color:var(--g)}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
 .ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.ptile{position:relative;border:1px solid var(--b);background:#fff;border-radius:16px;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1.25;color:var(--t)}.ptile i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}.ptile small{display:block;font-weight:400;color:var(--m);font-size:12px}.ptile b{position:absolute;top:6px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}.ptile b:empty{display:none}.pttl{margin:16px 4px 6px;font-size:13px;font-weight:800;color:var(--m);text-transform:uppercase;letter-spacing:.04em}.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.06)}}.shine{position:relative;overflow:hidden}.shine::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite}@keyframes shine{0%,60%{left:-60%}100%{left:130%}}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--b);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .msgs{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
-.msg{padding:8px 12px;border-radius:14px;max-width:80%;font-size:15px;background:#f3f4f6;align-self:flex-start}.msg.me{background:var(--g);color:#fff;align-self:flex-end}
+.msg{padding:8px 12px;border-radius:14px;max-width:80%;font-size:15px;background:#f3f4f6;align-self:flex-start;white-space:pre-line}.msg small{white-space:normal}.lkb{display:inline-block;background:#e6f4f1;color:var(--g)!important;border-radius:10px;padding:2px 9px;margin:2px 0;font-weight:700;text-decoration:none!important;white-space:nowrap}.msg.me{background:var(--g);color:#fff;align-self:flex-end}
 .dot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;margin-left:4px}
 nav button{position:relative}nav .dot{position:absolute;top:0;left:55%}
 .new{background:#fef3c7;color:#b45309}
@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06g'; let _vChk=0;
+const APP_V='2026-12-06h'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2127,24 +2127,35 @@ async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,erro
 // Fil de discussion (membre ou admin)
 function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit-andelys\.fr[^\s<]*)/gi, u=>{ let tail=''; while(/[.,;:!?)»]$/.test(u)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); }
   const href=/^https?:/i.test(u)?u:'https://'+u, own=/^https?:\/\/(www\.)?covoit-andelys\.fr/i.test(href);
+  const g=own&&(/[?&]go=([a-z]+)/i.exec(href)||[])[1], lab=g?LINK_LABEL[g]:/facebook\.com/i.test(href)?'👍 Notre page Facebook':own&&/[?&]t=/.test(href)?'🚗 Voir le trajet':own&&/[?&]p=1/.test(href)?'🙋 Voir la demande':own&&!/[?&](de|vers|h)=/.test(href)?'📱 Ouvrir l\'appli':'';
+  if(lab) return `<a href="${href}" class="lkb" ${own?'':'target="_blank" rel="noopener"'}>${lab}</a>${tail}`;
   return `<a href="${href}" ${own?'':'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${u}</a>${tail}`; }); }
-function teamBubbles(L,adminView){ return L.map(m=>{ const mine=adminView?m.admin:!m.admin;
-  const act=adminView?` · ${m.admin?`<a href="#" style="color:inherit" onclick="event.preventDefault();_admEdit(${m.id})">✏️ Modifier</a> · `:''}<a href="#" style="color:inherit" onclick="event.preventDefault();_admDel(${m.id},this)">🗑️ Supprimer</a>`:'';
-  return `<div class="msg ${mine?'me':''}">${!mine&&m.admin?'<b style="display:block;font-size:12px">L\'équipe Covoit\' Andelys</b>':''}${linkify(m.body)}<small>${new Date(m.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} ${hm(new Date(m.at))}${m.edited?' · (modifié)':''}${mine&&m===L[L.length-1]?(m.read?' · ✓✓ Lu':' · ✓ Envoyé'):''}${act}</small></div>`; }).join(''); }
+const LINK_LABEL={notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes'};
+async function _admCopy(id){ const m=(window._admMsgs||[]).find(x=>x.id===id); if(!m) return; try{ await navigator.clipboard.writeText(m.body); toast('Texte copié 📋'); }catch(e){ toast('Copie impossible : appui long sur le texte'); } }
+const QRE=/^↩️ « ([^\n]*) »\n/;
+const msgHtml=b=>{ const q=QRE.exec(b||''); return q?`<div style="background:rgba(0,0,0,.06);border-left:3px solid var(--g);border-radius:8px;padding:4px 8px;margin:2px 0 6px;font-size:13px;color:var(--m);white-space:normal">↩️ ${esc(q[1])}</div>${linkify(b.slice(q[0].length))}`:linkify(b); };
+function chatReply(id){ const m=(window._chatMsgs||[]).find(x=>x.id===id); const bar=$('#rq'); if(!m||!bar) return;
+  let t=(m.body||'').replace(QRE,'').replace(/\s+/g,' ').trim(); if(t.length>70) t=t.slice(0,70).trim()+'…'; window._rq=t;
+  bar.style.display='flex'; bar.innerHTML=`<span>↩️ En réponse à : <i>${esc(t)}</i></span><button class="link" onclick="chatReplyOff()">✕</button>`; ($('#ttx')||$('#atx'))?.focus(); }
+function chatReplyOff(){ window._rq=null; const bar=$('#rq'); if(bar){ bar.style.display='none'; bar.innerHTML=''; } }
+const withQuote=b=>{ const q=window._rq; chatReplyOff(); return q?`↩️ « ${q} »\n${b}`:b; };
+function teamBubbles(L,adminView){ window._chatMsgs=L; if(adminView) window._admMsgs=L; return L.map(m=>{ const mine=adminView?m.admin:!m.admin;
+  const act=adminView?` · <a href="#" style="color:inherit" onclick="event.preventDefault();_admCopy(${m.id})">📋 Copier</a> · ${m.admin?`<a href="#" style="color:inherit" onclick="event.preventDefault();_admEdit(${m.id})">✏️ Modifier</a> · `:''}<a href="#" style="color:inherit" onclick="event.preventDefault();_admDel(${m.id},this)">🗑️ Supprimer</a>`:'';
+  return `<div class="msg ${mine?'me':''}">${!mine&&m.admin?'<b style="display:block;font-size:12px">L\'équipe Covoit\' Andelys</b>':''}${msgHtml(m.body)}<small>${new Date(m.at).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit'})} ${hm(new Date(m.at))}${m.edited?' · (modifié)':''}${mine&&m===L[L.length-1]?(m.read?' · ✓✓ Lu':' · ✓ Envoyé'):''} · <a href="#" style="color:inherit" onclick="event.preventDefault();chatReply(${m.id})">↩️ Répondre</a>${act}</small></div>`; }).join(''); }
 const tkey=L=>L.map(m=>m.id+':'+m.body.length+(m.edited?'e':'')+(m.read?'r':'')).join(',');
 async function openTeam(){ if(!user) return toast('Connecte-toi pour écrire à l\'équipe'); const P=!!MYP;
   sheet(`<h2>💬 Écrire à l'équipe</h2><div class="hint">⏱️ ${TEAM_DELAY} ${P?'Pour un échange plus long, écrivez-nous aussi sur WhatsApp.':'Pour une réservation ou un trajet, passe par la conversation avec le conducteur ou le passager.'}</div>
     <div class="msgs" id="tmsgs"><div class="hint">Chargement…</div></div>
-    <div class="row"><input id="ttx" placeholder="${P?'Votre message':'Ton message'}" maxlength="1000"><button class="btn small" style="flex:none" id="tsend">Envoyer</button></div>
+    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div><div class="row"><input id="ttx" placeholder="${P?'Votre message':'Ton message'}" maxlength="1000"><button class="btn small" style="flex:none" id="tsend">Envoyer</button></div>
     <button class="btn sec" onclick="closeSheet()">Fermer</button>`);
   let n=-1;
   const load=async()=>{ const {data,error}=await sb.rpc('team_thread'); const box=$('#tmsgs'); if(!box) return;
     if(error){ box.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } const L=data||[];
     if(tkey(L)!==n){ n=tkey(L); box.innerHTML=teamBubbles(L,false)||`<div class="hint">${P?'Une question sur l\'application ? Écrivez-nous ici 👋':'Une question, une idée, un souci ? Écris-nous ici 👋'}</div>`; box.scrollTop=1e6; }
     teamUnread(); };
-  const send=async()=>{ const body=$('#ttx').value.trim(); if(!body) return; $('#ttx').value=''; $('#tsend').disabled=true;
+  chatReplyOff(); const send=async()=>{ const raw=$('#ttx').value.trim(); if(!raw) return; const body=withQuote(raw); $('#ttx').value=''; $('#tsend').disabled=true;
     const {error}=await sb.rpc('team_send',{p_body:body}); $('#tsend').disabled=false;
-    if(error){ $('#ttx').value=body; return toast(errMsg(error)+' : ton message est gardé, réessaie'); } load(); };
+    if(error){ $('#ttx').value=raw; return toast(errMsg(error)+' : ton message est gardé, réessaie'); } load(); };
   $('#tsend').onclick=send; $('#ttx').onkeydown=e=>{ if(e.key==='Enter') send(); };
   await load(); clearInterval(chatTimer); chatTimer=setInterval(load,6000); }
 // Espace partenaire (dans l'onglet Profil)
@@ -2183,7 +2194,7 @@ function drawTeamAdmin(){ const el=$('#amsg'); if(!el) return;
 async function openAdmThread(uid,name,shop){
   sheet(`<h2>💬 ${esc(name||'Membre')}${shop?` <small style="font-weight:400">· 🤝 ${esc(shop)}</small>`:''}</h2><div class="hint"><span id="aseen">${seenTxt(uid)}${pushTxt(uid)}</span><br>Ta réponse part au nom de « L'équipe Covoit' Andelys », avec une notification (ou un e-mail s'il n'a pas activé les notifications).${shop?' Partenaire : vouvoiement.':''}</div>
     <div class="msgs" id="amsgs"><div class="hint">Chargement…</div></div>
-    <div class="row"><input id="atx" placeholder="Ta réponse" maxlength="1000"><button class="btn small" style="flex:none" id="asend">Envoyer</button></div><button class="link" id="acanc" style="display:none" onclick="_admCancel()">Annuler la modification</button>
+    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div><div class="row"><input id="atx" placeholder="Ta réponse" maxlength="1000"><button class="btn small" style="flex:none" id="asend">Envoyer</button></div><button class="link" id="acanc" style="display:none" onclick="_admCancel()">Annuler la modification</button>
     <button class="btn sec" onclick="openHistory('${uid}','${jsq(name||'')}')">👤 Voir sa fiche</button><button class="btn sec" onclick="closeSheet();loadTeamAdmin()">← Retour</button>`);
   let n=-1, editId=null, MS=[];
   window._admEdit=id=>{ const m=MS.find(x=>x.id===id); if(!m) return; editId=id; $('#atx').value=m.body; $('#atx').focus(); $('#asend').textContent='Modifier'; $('#acanc').style.display=''; };
@@ -2193,7 +2204,8 @@ async function openAdmThread(uid,name,shop){
   const load=async()=>{ const {data,error}=await sb.rpc('admin_thread',{p_user:uid}); const box=$('#amsgs'); if(!box) return;
     if(error){ box.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } const L=data||[];
     MS=L; if(tkey(L)!==n){ n=tkey(L); box.innerHTML=teamBubbles(L,true)||'<div class="hint">Pas encore de message. Écris le premier 👋</div>'; box.scrollTop=1e6; } };
-  const send=async()=>{ const body=$('#atx').value.trim(); if(!body) return; $('#atx').value=''; $('#asend').disabled=true;
+  chatReplyOff(); const send=async()=>{ let body=$('#atx').value.trim(); if(!body) return; $('#atx').value=''; $('#asend').disabled=true;
+    if(!editId) body=withQuote(body);
     if(editId){ const id=editId; const {error}=await sb.rpc('admin_team_edit',{p_id:id,p_body:body}); $('#asend').disabled=false; if(error){ $('#atx').value=body; return toast(errMsg(error)); } _admCancel(); toast('Message modifié ✅'); return load(); }
     const {error}=await sb.rpc('admin_team_send',{p_user:uid,p_body:body}); $('#asend').disabled=false;
     if(error){ $('#atx').value=body; return toast(errMsg(error)); } if(window._relPending===uid){ window._relPending=null; relMark([uid]); } load(); };

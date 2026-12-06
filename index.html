@@ -297,7 +297,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-07d'; let _vChk=0;
+const APP_V='2026-12-07e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1845,6 +1845,7 @@ const VAPID_PUBLIC = 'BJia9at-iq50E19jBzEqJGQObS3Y6qHSmv44eUAcS-fxxoEjs-0EQD2NvM
 const b64ToU8 = s => { const p=(s+'==='.slice((s.length+3)%4)).replace(/-/g,'+').replace(/_/g,'/'); return Uint8Array.from(atob(p),c=>c.charCodeAt(0)); };
 let swReg=null, installEvt=null;
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(r=>{swReg=r;}).catch(()=>{});
+if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message',e=>{ const u=e.data&&e.data.go; if(!u) return; try{ const x=new URL(u,location.href); if(!x.search) return; history.replaceState(null,'',location.pathname+x.search); closeSheet(); openLinks(); }catch(_){} });
 addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); installEvt=e; });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);

@@ -56,7 +56,7 @@ nav button span{display:block;font-size:22px}nav button.on{color:var(--g)}
 .map{position:relative;z-index:0;border-radius:14px;overflow:hidden;margin-top:10px;border:1px solid var(--b)}
 .sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px;max-height:88vh;overflow:auto}.sheet h2{margin:0 0 6px}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
-.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.ptile{position:relative;border:1px solid var(--b);background:#fff;border-radius:16px;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1.25;color:var(--t)}.ptile i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}.ptile small{display:block;font-weight:400;color:var(--m);font-size:12px}.ptile b{position:absolute;top:6px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}.ptile b:empty{display:none}.pttl{margin:16px 4px 6px;font-size:13px;font-weight:800;color:var(--m);text-transform:uppercase;letter-spacing:.04em}.shine{position:relative;overflow:hidden}.shine::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite}@keyframes shine{0%,60%{left:-60%}100%{left:130%}}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--b);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.ptile{position:relative;border:1px solid var(--b);background:#fff;border-radius:16px;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1.25;color:var(--t)}.ptile i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}.ptile small{display:block;font-weight:400;color:var(--m);font-size:12px}.ptile b{position:absolute;top:6px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}.ptile b:empty{display:none}.pttl{margin:16px 4px 6px;font-size:13px;font-weight:800;color:var(--m);text-transform:uppercase;letter-spacing:.04em}.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.06)}}.shine{position:relative;overflow:hidden}.shine::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite}@keyframes shine{0%,60%{left:-60%}100%{left:130%}}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--b);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .msgs{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
 .msg{padding:8px 12px;border-radius:14px;max-width:80%;font-size:15px;background:#f3f4f6;align-self:flex-start}.msg.me{background:var(--g);color:#fff;align-self:flex-end}
 .dot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;margin-left:4px}
@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06e'; let _vChk=0;
+const APP_V='2026-12-06g'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -357,6 +357,7 @@ async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('sen
   toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
 function goTo(g){ if(g==='bug') return openBug();
+  if(g==='alerte'){ tab='profile'; render(); return setTimeout(()=>openAlert(),300); }
   if(g==='inviter'){ tab='profile'; render(); setTimeout(()=>{ const b=$('#binv'); if(b){ b.scrollIntoView({behavior:'smooth',block:'center'}); toast('Appuie sur « Inviter un ami » 👇'); } },450); return; }
   if(g==='chercher'){ mode='passenger'; try{localStorage.setItem('covoit_mode','passenger')}catch(e){} return go('search'); }
   if(g==='proposer'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('offer'); }
@@ -373,11 +374,13 @@ const PAY_NAME={card:'💳 Carte',paypal:'🅿️ PayPal',cash:'💶 Espèces'};
 const HOLD_DAYS=6, PAYOUT_TXT='Stripe vire ensuite ta part sur ton compte bancaire sous 3 à 5 jours ouvrés environ (une dizaine de jours pour ton tout premier paiement).';
 const cardOpen = t => new Date(new Date(t.depart_at) - HOLD_DAYS*864e5);
 const isHeld = b => b.pay_state==='held' || b.pay_state==='problem';
+const payTodo = ()=>!me?.stripe_ready && !me?.paypal_me && me?.accepts_cash==null;
+const cardAmt = a=>Math.round((a*1.1+0.4)*100)/100;
 const payChoice = (b, d, amt, t) => { const sel=b.pay_method, btns=[], cls=k=>`btn small ${sel===k?'':'sec'}`, mark=k=>sel===k?' ✓':'';
   const later = t && cardOpen(t) > new Date();
-  if(d.stripe_ready) btns.push(later ? `<button class="btn small sec" onclick="toast('Le paiement par carte sera possible à partir du ${cardOpen(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} (6 jours avant le départ)')">💳 Carte dès le ${cardOpen(t).toLocaleDateString('fr-FR',{day:'numeric',month:'numeric'})}</button>` : `<button class="${cls('card')}" onclick="payCard('${b.id}',this)">💳 Carte${mark('card')}</button>`);
-  if(d.paypal_me) btns.push(`<a class="${cls('paypal')}" href="${payLink(d.paypal_me, amt)}" target="_blank" rel="noopener" onclick="setPay('${b.id}','paypal')">🅿️ PayPal${mark('paypal')}</a>`);
-  if(d.accepts_cash!==false) btns.push(`<button class="${cls('cash')}" onclick="payCash('${b.id}',${amt},'${jsq(d.first_name||'au conducteur')}')">💶 Espèces${mark('cash')}</button>`);
+  if(d.stripe_ready) btns.push(later ? `<button class="btn small sec" onclick="toast('Le paiement par carte sera possible à partir du ${cardOpen(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} (6 jours avant le départ)')">💳 Carte · ${eur(cardAmt(amt))} · dès le ${cardOpen(t).toLocaleDateString('fr-FR',{day:'numeric',month:'numeric'})}</button>` : `<button class="${cls('card')}" onclick="payCard('${b.id}',this)">💳 Carte · ${eur(cardAmt(amt))}${mark('card')}</button>`);
+  if(d.accepts_cash!==false) btns.push(`<button class="${cls('cash')}" onclick="payCash('${b.id}',${amt},'${jsq(d.first_name||'au conducteur')}')">💶 Espèces · ${eur(amt)}${mark('cash')}</button>`);
+  if(d.paypal_me) btns.push(`<a class="${cls('paypal')}" href="${payLink(d.paypal_me, amt)}" target="_blank" rel="noopener" onclick="setPay('${b.id}','paypal')">🅿️ PayPal · ${eur(amt)}${mark('paypal')}</a>`);
   if(!btns.length) return '<div class="hint">Règle ta part directement au conducteur.</div>';
   const name=esc(d.first_name||'Le conducteur');
   return `<div class="hint" style="margin-top:8px"><b>Comment veux-tu payer ?</b></div><div class="chips" style="margin-top:4px">${btns.join('')}</div>`
@@ -514,6 +517,10 @@ async function render(){
      <div id="opx2"></div>
      <label>↪️ Prendre des passagers sur ma route ?</label>${dtChips('odt',dtDefault())}
      <div class="hint">Tu pourras prendre des passagers autour de ton départ et sur ta route. Tu acceptes ou refuses à chaque fois.</div>
+     ${payTodo()?`<div class="note" id="opay" style="margin-top:10px">💶💳 <b>Comment veux-tu être payé ?</b> (tu peux proposer les deux)
+       <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px;margin-top:6px"><input type="checkbox" id="opcash" style="width:22px;height:22px"> 💶 Espèces <span class="tag">👍 Pratique pour les petits trajets</span></label>
+       <button class="btn sec small" style="margin-top:6px" onclick="tab='profile';window._psec=['sec-pay'];render()">💳 Activer la carte <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span></button>
+       <div class="hint">La carte demande 5 minutes (Stripe). En attendant, coche les espèces pour publier.</div></div>`:''}
      ${(me?.car_model||'').trim()?'':`<div class="note" id="ocar" style="margin-top:10px">🚗 <b>Ton véhicule</b> : tes passagers te reconnaîtront plus facilement.<div class="row" style="margin-top:6px"><div><input id="ocm" maxlength="40" placeholder="Modèle (ex : Peugeot 308)"></div><div><input id="occ" maxlength="20" placeholder="Couleur"></div></div></div>`}
      <div class="chips" style="margin-top:10px"><button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button>
        <button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button>
@@ -658,13 +665,17 @@ async function render(){
       <label>Plaque d'immatriculation</label><input id="pcp" maxlength="12" value="${esc(myPlate||'')}" placeholder="AB-123-CD" autocapitalize="characters">
       <div class="hint">Le modèle et la couleur sont visibles sur tes trajets. La plaque n'est montrée qu'aux passagers que tu as acceptés.</div>
       <button class="btn" onclick="saveName()">Enregistrer</button></details>
-      <details class="card dgrp psec" id="sec-pay" ontoggle="psecT(this)"><summary><b>💳 Paiement</b>${sm([me?.stripe_ready&&'Carte ✓',me?.paypal_me&&'PayPal ✓',me?.accepts_cash!==false&&'Espèces ✓'].filter(Boolean).join(' · ')||'à configurer')}</summary><label>Ton identifiant PayPal.me (conducteurs, facultatif)</label><input id="ppp" value="${esc(me?.paypal_me||'')}" placeholder="ex : YussJean" autocapitalize="off">
-      <div class="hint">Tes passagers acceptés pourront te payer par carte via PayPal. Crée ton lien gratuit sur paypal.me.</div>
-      <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="pcash" style="width:22px;height:22px" ${me?.accepts_cash!==false?'checked':''}> 💶 J'accepte les espèces</label>
-      <button class="btn" onclick="saveName()">Enregistrer</button><h4 style="margin:16px 0 4px">Paiement par carte</h4>${me?.stripe_ready
-        ? `<div class="note">✅ Activé : tes passagers acceptés peuvent te payer par carte. La somme est bloquée sur leur carte à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT}</div>`
-        : `<div class="hint">Pour recevoir les paiements par carte, crée ton compte de réception Stripe (pièce d'identité + IBAN, environ 5 minutes). Gratuit pour le conducteur. Tu es payé après chaque trajet : ${PAYOUT_TXT}</div><div class="hint" id="stst"></div><button class="btn" id="stbtn" onclick="stripeOnboard()">Activer le paiement par carte</button>`}<button class="btn sec small" style="margin-top:12px" onclick="openStats()">📊 Mon historique et mes frais partagés</button></details>
-      <details class="card dgrp psec" id="sec-verif" ontoggle="psecT(this)"><summary><b>🪪 Badge ✓ Vérifié</b>${sm(me?.verified?'✅ vérifié':'non vérifié')}</summary><div id="vcard"><div class="hint">Chargement…</div></div></details>
+      <details class="card dgrp psec" id="sec-pay" ontoggle="psecT(this)"><summary><b>💳 Paiement</b>${payTodo()?' <span class="tag" style="background:#ffedd5;color:#9a3412">⚠️ à choisir</span>':sm([me?.stripe_ready&&'Carte ✓',me?.accepts_cash===true&&'Espèces ✓',me?.paypal_me&&'PayPal ✓'].filter(Boolean).join(' · ')||'à configurer')}</summary>
+      <div class="hint" style="margin-top:0">Si tu conduis : comment veux-tu être payé par tes passagers ? <b>Conseil : propose les deux</b>, le passager choisit.</div>
+      <h4 style="margin:12px 0 4px">💳 Carte bancaire <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span></h4>${me?.stripe_ready
+        ? `<div class="note">✅ Activé : tes passagers acceptés peuvent te payer par carte.</div>`
+        : `<div class="hint" id="stst"></div><button class="btn" id="stbtn" onclick="stripeOnboard()">💳 Activer le paiement par carte</button>`}
+      <details style="margin:6px 0"><summary style="cursor:pointer;color:var(--g);font-weight:700;padding:4px 0">ℹ️ Comment ça marche ?</summary><div class="hint">${me?.stripe_ready?'':'Tu crées ton compte de réception Stripe (pièce d\'identité + IBAN, environ 5 minutes). Gratuit pour le conducteur. '}La somme est bloquée sur la carte du passager à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT} Les frais de service (10 % + 0,40 €) sont payés par le passager.</div></details>
+      <h4 style="margin:14px 0 4px">💶 Espèces <span class="tag">👍 Pratique pour les petits trajets</span></h4>
+      <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="pcash" style="width:22px;height:22px" ${me?.accepts_cash===true?'checked':''}> J'accepte les espèces (payées en main propre, sans frais)</label>
+      <details style="margin:10px 0 0"><summary style="cursor:pointer;color:var(--m);font-weight:700;padding:4px 0">🅿️ Autre moyen : PayPal</summary><label>Ton identifiant PayPal.me (facultatif)</label><input id="ppp" value="${esc(me?.paypal_me||'')}" placeholder="ex : YussJean" autocapitalize="off"><div class="hint">Crée ton lien gratuit sur paypal.me.</div></details>
+      <button class="btn" style="margin-top:10px" onclick="saveName()">Enregistrer</button><button class="btn sec small" style="margin-top:12px" onclick="openStats()">📊 Mon historique et mes frais partagés</button></details>
+      <details class="card dgrp psec" id="sec-verif" ontoggle="psecT(this)"><summary><b>🪪 Badge ✓ Vérifié</b>${me?.verified?sm('✅ vérifié'):' <span class="tag pulse" style="background:#f97316;color:#fff">⚠️ Recommandé</span>'}</summary>${me?.verified?'':`<div class="note" style="border-left-color:#f97316;margin-top:0">${(me?.car_model||'').trim()?'⚠️ <b>Fortement recommandé</b> : tes trajets seront bien plus réservés.':'⚠️ <b>Recommandé</b> : le badge rassure les conducteurs qui t\'accueillent.'}</div>`}<div id="vcard"><div class="hint">Chargement…</div></div></details>
       <div class="pttl">Réglages</div>
       <details class="card dgrp psec" id="sec-notif" ontoggle="psecT(this)"><summary><b>🔔 Notifications</b> <small style="color:var(--m);font-weight:400">· <span id="nsum">…</span></small></summary><div class="hint" id="nstate">Reçois une alerte sur ton téléphone pour les demandes, réponses, messages et nouveaux trajets.</div>
         <button class="btn" id="nbtn" onclick="enablePush()">🔔 Activer les notifications</button>
@@ -1214,6 +1225,8 @@ async function publish(){
     if(!dates.length) return toast('Aucune date à venir pour ces jours');
   }
   if(!me?.verified && !$('#ocert')?.checked) return toast('Coche la case « Je certifie… » pour publier');
+  if($('#opay')&&payTodo()){ if(!$('#opcash').checked){ $('#opay').scrollIntoView({behavior:'smooth',block:'center'}); return toast('💶 Choisis comment être payé : coche les espèces ou active la carte'); }
+    const {error:pe}=await sb.from('profiles').update({accepts_cash:true}).eq('id',user.id); if(pe) return toast(errMsg(pe)); me.accepts_cash=true; }
   if($('#ocm')){ const cm=$('#ocm').value.trim(), cc=$('#occ').value.trim(); if(!cm){ $('#ocm').focus(); return toast('🚗 Indique le modèle de ta voiture'); }
     const {error:ve}=await sb.from('profiles').update({car_model:cm,car_color:cc||null}).eq('id',user.id); if(ve) return toast(errMsg(ve)); me.car_model=cm; me.car_color=cc||null; }
   let rets=[]; if($('#oretc')?.classList.contains('on')){ const [rh,rm]=($('#oret').value||'').split(':').map(Number); if(isNaN(rh)) return toast('Indique l\'heure du retour');

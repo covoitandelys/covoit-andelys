@@ -297,7 +297,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-07c'; let _vChk=0;
+const APP_V='2026-12-07d'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -367,11 +367,12 @@ async function convInfo(bid){ const {data:b}=await sb.from('bookings').select('i
 async function openUnread(){ const ids=Object.entries(notif?.unread||{}).filter(([,n])=>+n>0).map(([k])=>k);
   if(ids.length===1){ const c=await convInfo(ids[0]); if(c) return openChat(c.bid,c.other); }
   if(ids.length>1||TEAM_UNREAD) return openConvs(); toast('Aucun nouveau message'); go('mine'); }
+function teamOrAdm(){ if(me?.is_admin){ closeSheet(); openAdmin._tab='msg'; return openAdmin(); } openTeam(); }
 async function openConvs(){ if(!user) return openTeam(); sheet('<h2>💬 Mes messages</h2><div class="hint">Chargement…</div>');
   const ids=Object.entries(notif?.unread||{}).filter(([,n])=>+n>0); const L=(await Promise.all(ids.map(async([k,n])=>{ const c=await convInfo(k); return c&&{...c,n:+n}; }))).filter(Boolean);
-  if(!L.length&&!TEAM_UNREAD) return openTeam();
+  if(!L.length&&!TEAM_UNREAD) return teamOrAdm();
   sheet(`<h2>💬 Mes messages</h2>${L.map(c=>`<button class="meta" style="width:100%;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openChat('${c.bid}','${jsq(c.other)}')"><span><b>${esc(c.other)}</b> <span class="tag" style="background:#dc2626;color:#fff">${c.n} nouveau${c.n>1?'x':''}</span><br><small class="hint">${esc(c.label)}</small></span><span>›</span></button>`).join('')}
-    <button class="meta" style="width:100%;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openTeam()"><span><b>L'équipe Covoit' Andelys</b> ${TEAM_UNREAD?`<span class="tag" style="background:#dc2626;color:#fff">${TEAM_UNREAD} nouveau${TEAM_UNREAD>1?'x':''}</span>`:''}<br><small class="hint">Une question, un souci ? Écris-nous</small></span><span>›</span></button>
+    <button class="meta" style="width:100%;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="teamOrAdm()"><span><b>${me?.is_admin?'📥 Messages des membres':"L'équipe Covoit' Andelys"}</b> ${TEAM_UNREAD?`<span class="tag" style="background:#dc2626;color:#fff">${TEAM_UNREAD} nouveau${TEAM_UNREAD>1?'x':''}</span>`:''}<br><small class="hint">${me?.is_admin?'Ouvrir l\'admin':'Une question, un souci ? Écris-nous'}</small></span><span>›</span></button>
     <div class="hint">Tes autres conversations sont dans <b>Mes trajets</b>, sur chaque trajet (bouton 💬 Message).</div><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 function appBadge(){ const tot=(window._nTot||0)+(TEAM_UNREAD||0); try{ if('setAppBadge' in navigator){ tot?navigator.setAppBadge(tot).catch(()=>{}):navigator.clearAppBadge().catch(()=>{}); } }catch(e){} }
 async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('send_test_push'); btn.disabled=false;
@@ -2177,7 +2178,7 @@ let TEAM_UNREAD=0, MYP=null;
 async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,error}=await sb.rpc('team_unread'); TEAM_UNREAD=error?0:(data||0); }
   const tb=$('#tbar'); if(tb) tb.innerHTML=TEAM_UNREAD?`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;padding-right:14px" onclick="openTeam()">💬 <span style="font-weight:800">Tu as ${TEAM_UNREAD>1?TEAM_UNREAD+' messages':'un message'} de l'équipe Covoit' Andelys</span> <span style="white-space:nowrap;text-decoration:underline">→ Lire</span></button>`:'';
   const b=$('#pbadge'); if(b){ b.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; b.style.display=TEAM_UNREAD?'inline-block':'none'; }
-  const hc=$('#hchat'), hb=$('#hbadge'), HU=(TEAM_UNREAD||0)+msgUnread(); if(hc) hc.style.display=user&&!me?.is_admin?'flex':'none'; if(hb){ hb.textContent=HU>9?'9+':HU; hb.style.display=HU?'inline-block':'none'; }
+  const hc=$('#hchat'), hb=$('#hbadge'), HU=(TEAM_UNREAD||0)+msgUnread(); if(hc) hc.style.display=user?'flex':'none'; if(hb){ hb.textContent=HU>9?'9+':HU; hb.style.display=HU?'inline-block':'none'; }
   const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?(t.closest('.ptile')?TEAM_UNREAD:` (${TEAM_UNREAD})`):''; } appBadge(); }
 // Fil de discussion (membre ou admin)
 function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit-andelys\.fr[^\s<]*)/gi, u=>{ let tail=''; while(/[.,;:!?)»]$/.test(u)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); }

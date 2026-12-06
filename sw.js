@@ -3,6 +3,16 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {}); // nécessaire pour que l'appli soit installable (pas de cache : toujours la dernière version)
 
+// Quel écran ouvrir selon le titre de la notification (même règle que notif_go côté serveur)
+function goUrl(t){ t=String(t||'');
+  if(/relancer/i.test(t)) return './?admin=dem';
+  if(/message/i.test(t)) return /équipe/i.test(t)?'./?go=equipe':'./?go=msg';
+  if(/nouvelle demande|demande de réservation|en attente|attend ta réponse/i.test(t)) return './?go=demandes';
+  if(/demande acceptée|non retenue|refus/i.test(t)) return './?go=resa';
+  if(/alerte|nouveau trajet|correspond/i.test(t)) return './?go=chercher';
+  if(/badge|vérifi/i.test(t)) return './?go=badge';
+  if(/départ|annul|paiement|trajet|réservation/i.test(t)) return './?go=mine';
+  return './'; }
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
@@ -16,7 +26,7 @@ self.addEventListener('push', (e) => {
     body, icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || ('m:' + title + '|' + body).slice(0, 200),
     renotify: resa, vibrate: resa ? [300, 120, 300, 120, 300] : [200], requireInteraction: ask, timestamp: Date.now(),
     actions: ask ? [{ action: 'open', title: '👀 Voir la demande' }] : [],
-    data: { url: d.url || (/à relancer/.test(txt) ? './?admin=dem' : './') }, // rappel admin de 8h : ouvre l'onglet Recherches
+    data: { url: d.url || goUrl(title) }, // ouvre directement le bon écran (même règle que les e-mails)
   };
   const badge = (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : null; // pastille sur l'icône
   e.waitUntil(Promise.all([self.registration.showNotification(title, opts), badge]));

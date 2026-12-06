@@ -132,9 +132,15 @@ const POIS = {"Les Andelys":["Gare routière","Lycée Jean Moulin","Collège Rog
  "Louviers":["Lycée Jean-Baptiste Decrétot","Collège Ferdinand Buisson","Collège Suzanne Lipinska"],
  "Val-de-Reuil":["Gare de Val-de-Reuil","Lycée Marc Bloch","Collège Alphonse Allais"],
  "Gisors":["Gare de Gisors","Collège Pablo Picasso","Collège Victor Hugo"], "Étrépagny":["Collège Louis Anquetin"],
- "Pacy-sur-Eure":["Collège Georges Pompidou"], "Pont-de-l'Arche":["Collège Hyacinthe Langlois"], "Gasny":["Intermarché Gasny"]};
-const arrPois = city => [...(POIS[city]||[]), 'Mairie', 'Centre-ville'];
-function arrChipsHtml(city, inputId, after){ if(!city||!PLACES[city]) return ''; const L=arrPois(city); return `<div class="chips" style="margin-top:4px">${L.map((x,i)=>`<button type="button" class="chip${i>=5?' xmore':''}" style="padding:4px 10px;font-size:13px${i>=5?';display:none':''}" onclick="$('#${inputId}').value='${jsq(x)}';this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===this));${after||''}">${esc(x)}</button>`).join('')}${L.length>5?`<button type="button" class="chip" style="padding:4px 10px;font-size:13px;background:none" onclick="this.parentNode.querySelectorAll('.xmore').forEach(c=>c.style.display='');this.remove()">+ ${L.length-5} autres</button>`:''}</div>`; }
+ "Pacy-sur-Eure":["Collège Georges Pompidou"], "Pont-de-l'Arche":["Collège Hyacinthe Langlois"], "Gasny":["Intermarché Gasny"],
+ "Rouen":["Gare de Rouen-Rive-Droite","CHU Charles-Nicolle","Centre commercial Saint-Sever","Université (Mont-Saint-Aignan)"],
+ "Mantes-la-Jolie (78)":["Gare de Mantes-la-Jolie","Hôpital François-Quesnay","Centre commercial Mantes 2 (Buchelay)"],
+ "Cergy (95)":["Gare de Cergy-Préfecture","Gare de Cergy-Le-Haut","Gare de Cergy-Saint-Christophe","Centre commercial Les 3 Fontaines","CY Cergy Paris Université"],
+ "Cergy":["Gare de Cergy-Préfecture","Gare de Cergy-Le-Haut","Gare de Cergy-Saint-Christophe","Centre commercial Les 3 Fontaines","CY Cergy Paris Université"],
+ "Pontoise (95)":["Gare de Pontoise","Hôpital de Pontoise (NOVO)"], "Paris":["Gare Saint-Lazare","Gare de La Défense"]};
+const arrPois = city => { const L=[...(POIS[city]||[])], has=k=>L.some(x=>x.toLowerCase().includes(k));
+  [['gare','🚉 Gare'],['mairie','Mairie'],['centre-ville','Centre-ville'],['hôpital','Hôpital'],['centre commercial','Centre commercial']].forEach(([k,l])=>{ if(!has(k)&&!(k==='hôpital'&&has('chu'))) L.push(l.replace('🚉 ','')); }); return L; };
+function arrChipsHtml(city, inputId, after){ if(!city||city.length<3) return ''; const L=arrPois(city); return `<div class="chips" style="margin-top:4px">${L.map((x,i)=>`<button type="button" class="chip${i>=5?' xmore':''}" style="padding:4px 10px;font-size:13px${i>=5?';display:none':''}" onclick="$('#${inputId}').value='${jsq(x)}';this.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c===this));${after||''}">${esc(x)}</button>`).join('')}${L.length>5?`<button type="button" class="chip" style="padding:4px 10px;font-size:13px;background:none" onclick="this.parentNode.querySelectorAll('.xmore').forEach(c=>c.style.display='');this.remove()">+ ${L.length-5} autre${L.length-5>1?'s':''}</button>`:''}</div>`; }
 let _arrOpen=true, _arrCity='';
 function arrChips(){ const el=$('#oarc'), inp=$('#oap'); if(!el||!inp) return; const city=$('#ot')?.value||'';
   if(city!==_arrCity){ if(_arrCity) inp.value=''; _arrCity=city; _arrOpen=true; }
@@ -290,7 +296,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06j'; let _vChk=0;
+const APP_V='2026-12-07a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -324,7 +330,7 @@ const configured = !SUPABASE_URL.startsWith('COLLE');
 const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let notif = {new_bookings:0, unread:{}};
 let mode = (()=>{try{return localStorage.getItem('covoit_mode')||'passenger'}catch(e){return 'passenger'}})();
-let user = null, me = null, tab = mode==='driver' ? 'offer' : 'search', filter = {from:'', to:'', date:'', period:'7'}, chatTimer = null;
+let user = null, me = null, tab = mode==='driver' ? 'offer' : 'search', filter = (()=>{ try{ const f=JSON.parse(localStorage.getItem('covoit_last_search')||'null'); if(f&&Date.now()-f.ts<864e5&&!/[?&](de|vers|t|p)=/.test(location.search)){ delete f.ts; if(f.date&&f.date<new Date().toISOString().slice(0,10)) f.date=''; return f; } }catch(e){} return {from:'', to:'', date:'', period:'7'}; })(), chatTimer = null;
 
 async function loadMe(){
   const { data:{ session } } = await sb.auth.getSession();
@@ -442,7 +448,7 @@ async function render(){
   const v = $('#view');
   if (!configured){ v.innerHTML = `<div class="card"><h3>Configuration manquante</h3><div class="hint">Colle l'adresse et la clé de ton projet Supabase en haut du fichier <b>index.html</b> (lignes « COLLE_ICI »).</div></div>`; return; }
 
-  if (tab==='search'){
+  if (tab==='search'){ try{ localStorage.setItem('covoit_last_search',JSON.stringify({...filter,ts:Date.now()})); }catch(e){}
     const PER=[['today',"Aujourd'hui"],['tomorrow','Demain'],['7','7 jours'],['all','Tout']];
     const nf=[filter.women,filter.verified,filter.soon,filter.date,filter.avail].filter(Boolean).length;
     v.innerHTML = `<div class="card"><h3>Où allez-vous ?</h3>
@@ -519,8 +525,7 @@ async function render(){
      <div class="hint">Tu pourras prendre des passagers autour de ton départ et sur ta route. Tu acceptes ou refuses à chaque fois.</div>
      ${payTodo()?`<div class="note" id="opay" style="margin-top:10px">💶💳 <b>Comment veux-tu être payé ?</b> (tu peux proposer les deux)
        <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px;margin-top:6px"><input type="checkbox" id="opcash" style="width:22px;height:22px"> 💶 Espèces <span class="tag">👍 Pratique pour les petits trajets</span></label>
-       <button class="btn sec small" style="margin-top:6px" onclick="tab='profile';window._psec=['sec-pay'];render()">💳 Activer la carte <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span></button>
-       <div class="hint">La carte demande 5 minutes (Stripe). En attendant, coche les espèces pour publier.</div></div>`:''}
+       <div class="hint">💳 <b>Carte</b> <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span> : tu pourras l'activer après avoir publié, dans <b>Profil → Paiement</b> (5 à 10 min). Elle sera alors acceptée sur <b>tous tes trajets</b>, automatiquement.</div></div>`:''}
      ${(me?.car_model||'').trim()?'':`<div class="note" id="ocar" style="margin-top:10px">🚗 <b>Ton véhicule</b> : tes passagers te reconnaîtront plus facilement.<div class="row" style="margin-top:6px"><div><input id="ocm" maxlength="40" placeholder="Modèle (ex : Peugeot 308)"></div><div><input id="occ" maxlength="20" placeholder="Couleur"></div></div></div>`}
      <div class="chips" style="margin-top:10px"><button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button>
        <button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button>
@@ -549,7 +554,7 @@ async function render(){
     const est = () => { const el=$('#oest'); if(!el) return; const p=+$('#op').value||0, s=+$('#os').value; if(!p||!$('#oh2 b')){ el.innerHTML=''; return; }
       el.innerHTML=`<div class="hint" style="margin-top:6px">💶 Tu récupères de <b>${eur(p)}</b> (1 passager) à <b>${eur(p*s)}</b> (${s} passager${s>1?'s':''}) par trajet · <button class="link" style="font-size:inherit" onclick="openEstim()">Voir l'estimation ›</button></div>`; };
     const upd2 = () => { if(!$('#of')) return; upd(); est(); meetChips(); arrChips(); recap(); };
-    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=()=>{ est(); priceLbl(); recap(); }; $('.card #pub')?.closest('.card').addEventListener('click',()=>setTimeout(recap,0)); $('.card #pub')?.closest('.card').addEventListener('input',()=>setTimeout(recap,0)); _qd=null; upd2(); loadDemand().then(upd2); loadHabits(); if(window._prefill) applyPrefill(); if(window._demPend) setTimeout(applyDem,0);
+    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=()=>{ est(); priceLbl(); recap(); }; $('.card #pub')?.closest('.card').addEventListener('click',()=>setTimeout(recap,0)); $('.card #pub')?.closest('.card').addEventListener('input',()=>setTimeout(recap,0)); _qd=null; upd2(); loadDemand().then(upd2); loadHabits(); if(window._prefill) applyPrefill(); else if(window._demPend) setTimeout(applyDem,0); else offerRestore(); offerWatch();
     document.querySelectorAll('#orc,#oretc,.ord').forEach(x=>x.addEventListener('click',()=>setTimeout(est,0))); $('#orw').onchange=est;
   }
 
@@ -668,9 +673,9 @@ async function render(){
       <details class="card dgrp psec" id="sec-pay" ontoggle="psecT(this)"><summary><b>💳 Paiement</b>${payTodo()?' <span class="tag" style="background:#ffedd5;color:#9a3412">⚠️ à choisir</span>':sm([me?.stripe_ready&&'Carte ✓',me?.accepts_cash===true&&'Espèces ✓',me?.paypal_me&&'PayPal ✓'].filter(Boolean).join(' · ')||'à configurer')}</summary>
       <div class="hint" style="margin-top:0">Si tu conduis : comment veux-tu être payé par tes passagers ? <b>Conseil : propose les deux</b>, le passager choisit.</div>
       <h4 style="margin:12px 0 4px">💳 Carte bancaire <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span></h4>${me?.stripe_ready
-        ? `<div class="note">✅ Activé : tes passagers acceptés peuvent te payer par carte.</div>`
+        ? `<div class="note">✅ <b>Carte activée</b> : tu recevras tes paiements automatiquement après chaque trajet. Tu n'as plus rien à faire.</div>`
         : `<div class="hint" id="stst"></div><button class="btn" id="stbtn" onclick="stripeOnboard()">💳 Activer le paiement par carte</button>`}
-      <details style="margin:6px 0"><summary style="cursor:pointer;color:var(--g);font-weight:700;padding:4px 0">ℹ️ Comment ça marche ?</summary><div class="hint">${me?.stripe_ready?'':'Tu crées ton compte de réception Stripe (pièce d\'identité + IBAN, environ 5 minutes). Gratuit pour le conducteur. '}La somme est bloquée sur la carte du passager à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT} Les frais de service (10 % + 0,40 €) sont payés par le passager.</div></details>
+      <details style="margin:6px 0"><summary style="cursor:pointer;color:var(--g);font-weight:700;padding:4px 0">ℹ️ Comment ça marche ?</summary><div class="hint">${me?.stripe_ready?'':'Tu crées ton compte de réception Stripe (téléphone, IBAN, parfois pièce d\'identité, environ 5 à 10 minutes). Gratuit pour le conducteur. '}La somme est bloquée sur la carte du passager à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT} Les frais de service (10 % + 0,40 €) sont payés par le passager.</div></details>
       <h4 style="margin:14px 0 4px">💶 Espèces <span class="tag">👍 Pratique pour les petits trajets</span></h4>
       <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="pcash" style="width:22px;height:22px" ${me?.accepts_cash===true?'checked':''}> J'accepte les espèces (payées en main propre, sans frais)</label>
       <details style="margin:10px 0 0"><summary style="cursor:pointer;color:var(--m);font-weight:700;padding:4px 0">🅿️ Autre moyen : PayPal</summary><label>Ton identifiant PayPal.me (facultatif)</label><input id="ppp" value="${esc(me?.paypal_me||'')}" placeholder="ex : YussJean" autocapitalize="off"><div class="hint">Crée ton lien gratuit sur paypal.me.</div></details>
@@ -1061,7 +1066,7 @@ function showDem(D){ window._dem=D; const ar=D.r?'⇄':'→';
     ${D.r?`<button class="btn" onclick="startDem('ar')">🔁 Je fais l'aller et le retour</button><button class="btn sec" onclick="startDem('a')">➡️ Seulement l'aller (${esc(D.de)} → ${esc(D.vers)})</button><button class="btn sec" onclick="startDem('r')">⬅️ Seulement le retour (${esc(D.vers)} → ${esc(D.de)})</button>`
       :`<button class="btn" onclick="startDem('a')">🚗 Je fais ce trajet, continuer</button>`}
     <button class="link" style="display:block;margin:12px auto 0" onclick="closeSheet();window._openDem=1;mode='driver';go('offer')">Voir les autres trajets demandés</button>`); }
-function startDem(m){ const D=window._dem; if(!D) return; closeSheet(); mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} window._demPend={D,m}; if(tab==='offer') return applyDem(); go('offer'); }
+function startDem(m){ const D=window._dem; if(!D) return; drDel(DRK); closeSheet(); mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} window._demPend={D,m}; if(tab==='offer') return applyDem(); go('offer'); }
 function applyDem(){ const P=window._demPend; if(!P||!$('#of')) return; window._demPend=null; const {D,m}=P, rev=m==='r', a=rev?D.vers:D.de, b=rev?D.de:D.vers, h=rev?D.rh:D.h;
   if(a) $('#of').value=a; if(b) $('#ot').value=b; $('#of').dispatchEvent(new Event('change')); $('#ot').dispatchEvent(new Event('change'));
   const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); _qd=null; document.querySelectorAll('.qd').forEach(x=>x.classList.remove('on'));
@@ -1097,7 +1102,28 @@ async function prolong(id,btn){ const L=(window._myTrips||[]).filter(x=>hmK(x)==
   const {error}=await sb.from('trips').insert(dates.map(d=>({...base,depart_at:d.toISOString()}))); if(error){ btn.disabled=false; return toast(errMsg(error)); }
   toast(`${dates.length} date${dates.length>1?'s':''} ajoutée${dates.length>1?'s':''} 🔁`); render(); }
 // ---- Republier un trajet passé : formulaire prérempli
-function republish(id){ const t=(window._myTrips||[]).find(x=>x.id===id); if(!t) return; window._prefill=t; go('offer'); }
+function republish(id){ const t=(window._myTrips||[]).find(x=>x.id===id); if(!t) return; drDel(DRK); window._prefill=t; go('offer'); }
+// ===== Brouillons (conducteur : Proposer · passager : alerte) — gardés 24 h sur le téléphone
+const DRK='covoit_draft_offer', ALK='covoit_draft_alert';
+function drGet(k){ try{ const d=JSON.parse(localStorage.getItem(k)||'null'); return d&&Date.now()-d.ts<864e5?d:null; }catch(e){ return null; } }
+function drSet(k,v){ try{ localStorage.setItem(k,JSON.stringify({...v,ts:Date.now()})); }catch(e){} }
+function drDel(k){ try{ localStorage.removeItem(k); }catch(e){} }
+function offerRoot(){ return $('#of')?.closest('.card'); }
+function offerSave(){ const r=offerRoot(); if(!r||window._drRestoring) return; const F={}, C={};
+  r.querySelectorAll('input[id],select[id],textarea[id]').forEach(e=>{ if(e.type==='checkbox') F[e.id]=e.checked; else F[e.id]=e.value; });
+  r.querySelectorAll('.chip[id]').forEach(e=>C[e.id]=e.classList.contains('on')); const D=[...r.querySelectorAll('.ord.on')].map(e=>e.dataset.d);
+  if(!F.ot&&!F.oap&&!F.on) return; drSet(DRK,{F,C,D,qd:_qd}); }
+function offerRestore(){ const d=drGet(DRK), r=offerRoot(); if(!d||!r) return false; window._drRestoring=1;
+  const set=(id,v)=>{ const e=$('#'+id); if(!e) return; if(e.type==='checkbox') e.checked=!!v; else e.value=v; };
+  ['of','ot','os','od','oh'].forEach(id=>d.F[id]!=null&&set(id,d.F[id])); ['#of','#ot','#os'].forEach(k=>$(k)?.dispatchEvent(new Event('change')));
+  setTimeout(()=>{ if(!offerRoot()) return; Object.entries(d.F).forEach(([k,v])=>{ if(!['of','ot','os'].includes(k)) set(k,v); });
+    Object.entries(d.C).forEach(([k,v])=>$('#'+k)?.classList.toggle('on',!!v)); document.querySelectorAll('.ord').forEach(c=>c.classList.toggle('on',(d.D||[]).includes(c.dataset.d)));
+    if($('#orp')) $('#orp').style.display=$('#orc')?.classList.contains('on')?'':'none'; if($('#oretp')) $('#oretp').style.display=$('#oretc')?.classList.contains('on')?'':'none';
+    _qd=d.qd??null; try{ whenShow(_qd==null); syncDateChips(); priceLbl(); _arrCity=$('#ot').value; _arrOpen=!$('#oap')?.value; arrChips(); recap(); }catch(e){}
+    window._drRestoring=0;
+    const b=document.createElement('div'); b.className='note'; b.id='odraft'; b.style.margin='0 0 8px'; b.innerHTML='✅ <b>Brouillon retrouvé</b> · <button class="link" style="font-size:inherit" onclick="drDel(DRK);render()">Effacer et recommencer</button>';
+    $('#ohab')?.before(b); },350); return true; }
+function offerWatch(){ const r=offerRoot(); if(!r) return; let t; const f=()=>{ clearTimeout(t); t=setTimeout(offerSave,400); }; r.addEventListener('input',f); r.addEventListener('change',f); r.addEventListener('click',f); }
 function applyPrefill(){ const t=window._prefill; if(!t||!$('#of')) return; window._prefill=null;
   $('#of').value=t.from_place; $('#ot').value=t.to_place; $('#os').value=String(t.seats);
   const d=new Date(t.depart_at), n=new Date(); n.setHours(d.getHours(),d.getMinutes(),0,0); if(n<new Date(Date.now()+10*6e4)) n.setDate(n.getDate()+1);
@@ -1243,7 +1269,7 @@ async function publish(){
   const back={...base,from_place:b,to_place:a,meeting_point:arr,meet_lat:null,meet_lng:null,note:''}; delete back.arrival_point; if(base.meeting_point) back.arrival_point=base.meeting_point;
   const rows=[...dates.map(d=>({...base,depart_at:d.toISOString()})), ...rets.map(r=>({...back,depart_at:r.toISOString()}))];
   const {data:ins,error}=await sb.from('trips').insert(rows).select('id,depart_at');
-  $('#pub').disabled=false; if(error)return toast(errMsg(error)); _qd=null; window._prefill=null; if(!regular && depart<new Date(Date.now()+15*6e4)) setTimeout(()=>toast('⏱️ Départ très proche : partage vite ton trajet pour que les passagers aient le temps de réserver'),2500); const firstId=(ins||[]).sort((x,y)=>new Date(x.depart_at)-new Date(y.depart_at))[0]?.id; meetPick=null; toast(rows.length>1?`${rows.length} trajets publiés ${rets.length?'↩️':'🔁'}`:'Trajet publié 🚗'); go('mine');
+  $('#pub').disabled=false; if(error)return toast(errMsg(error)); drDel(DRK); _qd=null; window._prefill=null; if(!regular && depart<new Date(Date.now()+15*6e4)) setTimeout(()=>toast('⏱️ Départ très proche : partage vite ton trajet pour que les passagers aient le temps de réserver'),2500); const firstId=(ins||[]).sort((x,y)=>new Date(x.depart_at)-new Date(y.depart_at))[0]?.id; meetPick=null; toast(rows.length>1?`${rows.length} trajets publiés ${rets.length?'↩️':'🔁'}`:'Trajet publié 🚗'); go('mine');
   if(!me?.verified){ const {data:vr}=await sb.from('verif_requests').select('status').eq('user_id',user.id).maybeSingle();
     if(!vr||vr.status==='refused') return setTimeout(()=>sheet(`<h2>Bravo, ton trajet est en ligne ! 🚗</h2>
       <div class="hint">Dernière étape pour trouver des passagers plus facilement : le <b>badge ✓ Vérifié</b>.</div>
@@ -1259,9 +1285,14 @@ async function callFn(body){
   if(error){ let m=error.message; try{ const j=await error.context.json(); if(j?.error) m=j.error; }catch(e){} throw new Error(m); }
   if(data?.error) throw new Error(data.error); return data;
 }
-async function stripeOnboard(){ const b=$('#stbtn'); b.disabled=true; b.textContent='Ouverture de Stripe…';
-  try{ const r=await callFn({action:'onboard'}); if(r.ready){ me.stripe_ready=true; toast('Paiement par carte activé ✅'); render(); } else location.href=r.url; }
-  catch(e){ b.disabled=false; b.textContent='Activer le paiement par carte'; toast(e.message); } }
+function stripeOnboard(){ sheet(`<h2>💳 Activer le paiement par carte</h2><div class="hint">Stripe, notre partenaire de paiement sécurisé, te demande quelques informations pour pouvoir te verser l'argent. Compte <b>5 à 10 minutes</b>.</div>
+    <div class="note"><b>Prépare avant de commencer :</b><br>📱 ton téléphone (un code SMS)<br>🏦 ton IBAN (dans ton appli bancaire ou sur un RIB)<br>🪪 ta pièce d'identité (parfois demandée)</div>
+    <div class="hint">ℹ️ Ces étapes sont imposées par Stripe et par la loi (lutte contre la fraude). Une fois terminé, tu reviens automatiquement dans l'appli.</div>
+    <div class="hint">ℹ️ L'activation de la carte <b>ne remplace pas</b> le badge ✓ Vérifié (permis et assurance), à demander à part dans ton profil.</div>
+    <button class="btn" id="stbtn2" onclick="stripeGo(this)">Je suis prêt, continuer</button><button class="btn sec" onclick="closeSheet()">Plus tard</button>`); }
+async function stripeGo(b){ b.disabled=true; b.textContent='Ouverture de Stripe… (quelques secondes)';
+  try{ const r=await callFn({action:'onboard'}); if(r.ready){ me.stripe_ready=true; closeSheet(); toast('Paiement par carte activé ✅'); render(); } else location.href=r.url; }
+  catch(e){ b.disabled=false; b.textContent='Je suis prêt, continuer'; toast(e.message); } }
 async function payCard(bid, btn){ btn.disabled=true; btn.textContent='…'; setPay(bid,'card');
   try{ const r=await callFn({action:'checkout', booking_id:bid}); location.href=r.url; }
   catch(e){ btn.disabled=false; btn.textContent='💳 Carte'; toast(e.message); } }
@@ -1878,6 +1909,10 @@ function openAlert(){
   if(E){ const jd=E.jour?String(E.jour).slice(0,10):'', js=E.jours||[]; $('#alj').value=jd?'date':js.length?'days':'all'; $('#alj').onchange();
     if(jd) $('#alja').value=jd; js.forEach(d=>document.querySelector(`#aljb .chip[data-d="${d}"]`)?.classList.add('on'));
     $('#als').value=E.creneau||'tous'; if(E.heure){ const m=/(\d+)h(\d+)/.exec(E.heure); if(m) $('#alh').value=m[1].padStart(2,'0')+':'+m[2]; } }
+  else { const d=drGet(ALK); if(d){ ['alf','alt','als','alh','alja'].forEach(k=>{ if(d[k]!=null&&$('#'+k)) $('#'+k).value=d[k]; }); if(d.alj){ $('#alj').value=d.alj; $('#alj').onchange(); }
+      (d.days||[]).forEach(x=>document.querySelector(`#aljb .chip[data-d="${x}"]`)?.classList.add('on')); toast('✅ Alerte en cours retrouvée'); }
+    const sv=()=>drSet(ALK,{alf:$('#alf')?.value,alt:$('#alt')?.value,als:$('#als')?.value,alh:$('#alh')?.value,alja:$('#alja')?.value,alj:$('#alj')?.value,days:[...document.querySelectorAll('#aljb .chip.on')].map(b=>b.dataset.d)});
+    window._alSave=sv; if(!window._alWatch){ window._alWatch=1; const sh=$('#sheet'); ['input','change','click'].forEach(ev=>sh.addEventListener(ev,()=>setTimeout(()=>{ if($('#alf')&&!window._aled) window._alSave?.(); },50))); } }
 }
 async function saveAlert(btn){ btn.disabled=true;
   const f=$('#alf').value.trim()?await resolvePlace($('#alf').value):'', t=$('#alt').value.trim()?await resolvePlace($('#alt').value):'';
@@ -1894,7 +1929,7 @@ async function saveAlert(btn){ btn.disabled=true;
     if(E.adm){ if(E.from==='hist') openHistory(E.uid,E.name); else if(typeof loadDemand2==='function') loadDemand2(); } else if(tab==='profile') loadAlerts(); return; }
   const {error}=await sb.from('trip_alerts').insert({from_place:f||null,to_place:t||null,slot:$('#als').value,
     alert_date:mode==='date'?$('#alja').value:null, alert_days:mode==='days'?days:null, alert_time:$('#alh').value||null});
-  if(error){btn.disabled=false;return toast(errMsg(error));} if(tab==='profile') loadAlerts();
+  if(error){btn.disabled=false;return toast(errMsg(error));} drDel(ALK); if(tab==='profile') loadAlerts();
   const qd=whenText(mode==='date'?$('#alja').value:null,mode==='days'?days:null,$('#alh').value||null,$('#als').value)||'';
   sheet(`<h2>🔔 Alerte créée !</h2><div class="note">Tu seras prévenu dès qu'un trajet <b>${esc(f)} → ${esc(t)}</b> est publié.</div>
     <div class="hint" style="margin-top:10px">💡 Un collègue, un voisin ou un ami fait peut-être déjà ce trajet. Partage ta demande : s'il le publie, tu es prévenu tout de suite.</div>

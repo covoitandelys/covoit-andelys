@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-04i'; let _vChk=0;
+const APP_V='2026-12-05a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -536,7 +536,7 @@ async function render(){
     const est = () => { const el=$('#oest'); if(!el) return; const p=+$('#op').value||0, s=+$('#os').value; if(!p||!$('#oh2 b')){ el.innerHTML=''; return; }
       el.innerHTML=`<div class="hint" style="margin-top:6px">💶 Tu récupères de <b>${eur(p)}</b> (1 passager) à <b>${eur(p*s)}</b> (${s} passager${s>1?'s':''}) par trajet · <button class="link" style="font-size:inherit" onclick="openEstim()">Voir l'estimation ›</button></div>`; };
     const upd2 = () => { if(!$('#of')) return; upd(); est(); meetChips(); arrChips(); recap(); };
-    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=()=>{ est(); priceLbl(); recap(); }; $('.card #pub')?.closest('.card').addEventListener('click',()=>setTimeout(recap,0)); $('.card #pub')?.closest('.card').addEventListener('input',()=>setTimeout(recap,0)); _qd=null; upd2(); loadDemand().then(upd2); loadHabits(); if(window._prefill) applyPrefill();
+    wirePlace('of',upd2); wirePlace('ot',upd2); $('#os').onchange=upd2; $('#op').oninput=()=>{ est(); priceLbl(); recap(); }; $('.card #pub')?.closest('.card').addEventListener('click',()=>setTimeout(recap,0)); $('.card #pub')?.closest('.card').addEventListener('input',()=>setTimeout(recap,0)); _qd=null; upd2(); loadDemand().then(upd2); loadHabits(); if(window._prefill) applyPrefill(); if(window._demPend) setTimeout(applyDem,0);
     document.querySelectorAll('#orc,#oretc,.ord').forEach(x=>x.addEventListener('click',()=>setTimeout(est,0))); $('#orw').onchange=est;
   }
 
@@ -930,6 +930,7 @@ async function resumeNext(){ let n=null; try{ n=JSON.parse(localStorage.getItem(
   if(n.type==='alert') return openAlert();
   if(n.type==='chat'){ tab='profile'; render(); return openTeam(); }
   if(n.type==='go') return goTo(n.go);
+  if(n.type==='dem') return showDem(n.d);
   if(n.type==='trip'){ let t=tripsCache.find(x=>x.id===n.id);
     if(!t){ const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',n.id).maybeSingle();
       if(!data || new Date(data.depart_at)<new Date()) return toast('Le trajet que tu avais choisi n\'est plus disponible'); tripsCache.push(data); }
@@ -1029,10 +1030,39 @@ async function shareWithImage(o,txt,url){ const full=txt+'\n'+url; let copied=fa
   try{ if(navigator.share){ await navigator.share({title:"Covoit' Andelys",text:txt,url}); return; } }catch(e){ if(e?.name==='AbortError') return; }
   if(copied) toast('Lien copié ✅ Colle-le dans Facebook ou un message');
   else sheet(`<h2>🔗 Partager</h2><textarea rows="4" style="width:100%">${esc(full)}</textarea><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
+// ===== Demandes de trajet : lien, confirmation, pré-remplissage de « Proposer »
+const demH=x=>{ const m=/(\d{1,2})[h:](\d{2})/.exec(String(x||'')); return m?String(m[1]).padStart(2,'0')+':'+m[2]:''; };
+function demUrl(D){ const q=new URLSearchParams({p:'1',de:D.de||'',vers:D.vers||''}); if(D.j) q.set('j',D.j); if(D.js?.length) q.set('js',D.js.join(',')); if(D.h) q.set('h',D.h.replace(':',''));
+  if(D.c&&D.c!=='tous') q.set('c',D.c); if(D.n) q.set('n',D.n); if(D.r){ q.set('r','1'); if(D.rh) q.set('rh',D.rh.replace(':','')); if(D.rc&&D.rc!=='tous') q.set('rc',D.rc); } q.set('s','a'); return SITE+'?'+q.toString().replace(/%2C/g,','); }
+function demFromQ(q){ const t=v=>/^\d{4}$/.test(v||'')?v.slice(0,2)+':'+v.slice(2):''; return {de:q.get('de')||'',vers:q.get('vers')||'',j:/^\d{4}-\d{2}-\d{2}$/.test(q.get('j')||'')?q.get('j'):'',
+  js:(q.get('js')||'').split(',').map(Number).filter(x=>x>=1&&x<=7),h:t(q.get('h')),c:q.get('c')||'tous',n:+q.get('n')||0,r:q.get('r')==='1',rh:t(q.get('rh')),rc:q.get('rc')||'tous'}; }
+function demWhen(D,part){ const a=whenText(D.j||null,D.js,D.h||null,D.c)||'n\'importe quand', r=whenText(null,null,D.rh||null,D.rc)||'à convenir';
+  return part==='a'?a:part==='r'?'retour '+r:a+(D.r?' · retour '+r:''); }
+function demInfo(D,part){ return demWhen(D,part)+(D.n?` · 👤 ${D.n} personne${D.n>1?'s':''}`:''); }
+function showDem(D){ window._dem=D; const ar=D.r?'⇄':'→';
+  sheet(`<h2>🙋 Demande de covoiturage</h2><div class="note" style="border:2px solid var(--g)"><b style="font-size:17px">${esc(D.de||'Partout')} ${ar} ${esc(D.vers||'Partout')}</b><br>${esc(demInfo(D))}</div>
+    ${D.r?`<button class="btn" onclick="startDem('ar')">🔁 Je fais l'aller et le retour</button><button class="btn sec" onclick="startDem('a')">➡️ Seulement l'aller (${esc(D.de)} → ${esc(D.vers)})</button><button class="btn sec" onclick="startDem('r')">⬅️ Seulement le retour (${esc(D.vers)} → ${esc(D.de)})</button>`
+      :`<button class="btn" onclick="startDem('a')">🚗 Je fais ce trajet, continuer</button>`}
+    <button class="link" style="display:block;margin:12px auto 0" onclick="closeSheet();window._openDem=1;mode='driver';go('offer')">Voir les autres trajets demandés</button>`); }
+function startDem(m){ const D=window._dem; if(!D) return; closeSheet(); mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} window._demPend={D,m}; if(tab==='offer') return applyDem(); go('offer'); }
+function applyDem(){ const P=window._demPend; if(!P||!$('#of')) return; window._demPend=null; const {D,m}=P, rev=m==='r', a=rev?D.vers:D.de, b=rev?D.de:D.vers, h=rev?D.rh:D.h;
+  if(a) $('#of').value=a; if(b) $('#ot').value=b; $('#of').dispatchEvent(new Event('change')); $('#ot').dispatchEvent(new Event('change'));
+  const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); _qd=null; document.querySelectorAll('.qd').forEach(x=>x.classList.remove('on'));
+  if(D.j&&!rev) $('#od').value=D.j; else if(D.js?.length&&!rev){ const ds=D.js.map(v=>v%7); $('#orc')?.classList.add('on'); if($('#orp')) $('#orp').style.display='';
+    document.querySelectorAll('.ord').forEach(c=>c.classList.toggle('on',ds.includes(+c.dataset.d)));
+    for(let i=0;i<8;i++){ const x=new Date(Date.now()+i*864e5); if(!ds.includes(x.getDay())) continue; if(i===0&&h&&new Date(`${iso(x)}T${h}`)<new Date(Date.now()+15*6e4)) continue; $('#od').value=iso(x); break; } }
+  else if(D.j&&rev) $('#od').value=D.j;
+  $('#oh').value=h||''; whenShow(true); syncDateChips();
+  if(m==='ar'){ $('#oretc')?.classList.add('on'); if($('#oretp')) $('#oretp').style.display=''; if($('#oret')) $('#oret').value=D.rh||''; }
+  $('#odemb')?.remove(); const box=document.createElement('div'); box.id='odemb'; box.className='note'; box.style.cssText='border:2px solid var(--g);margin:0 0 8px';
+  box.innerHTML=`🙋 <b>Demande : ${esc(a||'Partout')} ${m==='ar'?'⇄':'→'} ${esc(b||'Partout')}</b><br>${esc(demInfo(D,m==='ar'?'':m))}`; $('#ohab')?.before(box);
+  const chk=()=>{ if($('#of').value!==a||$('#ot').value!==b) $('#odemb')?.remove(); }; $('#of').addEventListener('change',chk); $('#ot').addEventListener('change',chk);
+  window.scrollTo({top:0,behavior:'smooth'}); if(!h) toast('Choisis ton heure de départ'); }
 async function openLinks(){ const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
   if(q.get('go')){ const g=q.get('go'); history.replaceState(null,'',location.pathname); if(user) return goTo(g); setNext({type:'go',go:g}); toast('Connecte-toi pour continuer'); tab='profile'; return render(); }
   if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } setNext({type:'chat'}); toast('Connecte-toi pour lire le message de l\'équipe'); tab='profile'; return render(); }
   if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
+  if(q.get('p')==='1'){ const D=demFromQ(q); history.replaceState(null,'',location.pathname); if(user) return showDem(D); setNext({type:'dem',d:D}); toast('Inscris-toi ou connecte-toi pour proposer ce trajet'); tab='profile'; return render(); }
   if(!t&&!de&&!ve&&!ad){ if(sr) history.replaceState(null,'',location.pathname); return; } history.replaceState(null,'',location.pathname);
   if(t){ const tr=await getTrip(t); if(!tr||new Date(tr.depart_at)<new Date()) return toast('Ce trajet n\'est plus disponible'); tab='search'; render(); openTrip(t); return; }
   if(de||ve){ filter={from:de||'', to:ve||'', date:'', period:'all'}; tab='search'; render(); return; }
@@ -1525,9 +1555,12 @@ async function wkData(){ const [UT,{data}]=await Promise.all([upTrips(),sb.rpc('
   const g={}; UT.filter(t=>{ const x=+new Date(t.depart_at); return x>=start&&x<end&&t.seats-t.booked>0; }).forEach(t=>{ const d=new Date(t.depart_at), k=[t.from_place,t.to_place,hm(d),t.price].join('|');
     (g[k]=g[k]||{de:t.from_place,vers:t.to_place,h:hm(d),prix:t.price,first:+d,days:[]}).days.push(d); });
   const trips=Object.values(g).sort((a,b)=>a.first-b.first).map(r=>({...r,sub:(new Set(r.days.map(d=>d.getDay())).size===7?'tous les jours':r.days.length>1?[...new Set(r.days.map(d=>DN[d.getDay()]))].join(', '):dateTxt(r.days[0]))+' à '+r.h.replace(':','h')+' · '+eur(r.prix)}));
-  const dm={}; ((data||{}).alertes||[]).filter(a=>a.de&&a.vers&&!alertMatches(a,UT,a.uid).length).forEach(a=>{ const k=[a.de,a.vers,a.creneau||'tous'].join('|');
-    (dm[k]=dm[k]||{de:a.de,vers:a.vers,c:a.creneau||'tous',u:new Set()}).u.add(a.uid); });
-  const needs=Object.values(dm).map(r=>({de:r.de,vers:r.vers,n:r.u.size,sub:(SLOT_FB[r.c]||'n\'importe quand')+' · '+r.u.size+' personne'+(r.u.size>1?'s':'')})).sort((a,b)=>b.n-a.n);
+  const td=today(), AL=((data||{}).alertes||[]).filter(a=>a.de&&a.vers&&!(a.jour&&a.jour<td)), used=new Set(), dm={}, cov=a=>alertMatches(a,UT,a.uid).length>0;
+  AL.forEach(a=>{ if(used.has(a)) return; const r=AL.find(b=>b!==a&&!used.has(b)&&b.uid===a.uid&&b.de===a.vers&&b.vers===a.de); used.add(a); if(r) used.add(r);
+    if(cov(a)&&(!r||cov(r))) return;
+    const D={de:a.de,vers:a.vers,j:a.jour||'',js:a.jours||[],h:demH(a.heure),c:a.creneau||'tous',r:!!r,rh:r?demH(r.heure):'',rc:r?(r.creneau||'tous'):'tous'};
+    const k=JSON.stringify(D); (dm[k]=dm[k]||{D,u:new Set()}).u.add(a.uid); });
+  const needs=Object.values(dm).map(({D,u})=>{ D.n=u.size; return {de:D.de,vers:D.vers,ar:D.r,n:u.size,D,sub:demInfo(D)}; }).sort((a,b)=>b.n-a.n);
   return {trips,needs}; }
 function fbDrawList(k,rows,city){ const S=1080, cv=document.createElement('canvas'); cv.width=cv.height=S; const c=cv.getContext('2d'), F='"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif', T=k==='trips';
   const g=c.createLinearGradient(0,0,S,S); g.addColorStop(0,'#0f766e'); g.addColorStop(1,'#14b8a6'); c.fillStyle=g; c.fillRect(0,0,S,S);
@@ -1548,17 +1581,24 @@ async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h
   const cities=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,8); if(WK.city!=='Toutes'&&!cc[WK.city]) cities.push([WK.city,0]);
   const tabs=`<div class="chips"><button class="chip ${T?'on':''}" onclick="weekPosts('trips','Toutes')">🚗 Trajets</button><button class="chip ${T?'':'on'}" onclick="weekPosts('needs','Toutes')">🙋 Demandes</button></div>
     <div class="chips" style="margin-top:6px"><button class="chip ${WK.city==='Toutes'?'on':''}" onclick="weekPosts(null,'Toutes')">Toutes (${all.length})</button>${cities.map(([c,n])=>`<button class="chip ${c===WK.city?'on':''}" onclick="weekPosts(null,'${jsq(c)}')">${esc(c)} (${n})</button>`).join('')}</div>`;
-  if(rows.length<2) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">${rows.length?'Une seule':'Aucune'} ${T?'ligne de trajet':'demande sans trajet'} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine : pas assez pour une image. ${rows.length===1?'Utilise plutôt le post d\'un seul '+(T?'trajet (📋 Fiche)':'trajet demandé (onglet Demandes)')+'.':''}</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
+  if(!rows.length) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">Aucune ${T?'ligne de trajet':'demande sans trajet'} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine.</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
+  if(rows.length===1){ const r=rows[0], t1=T?`🚗 Covoiturage ${r.de} → ${r.vers}\n${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a')}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`
+      :`🙋 Quelqu'un cherche un covoiturage\n\n• ${r.de} ${r.ar?'⇄':'→'} ${r.vers}\n${r.sub}\n\n🚗 Vous faites ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n👉 ${demUrl(r.D)}\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+    window._wkTxt=t1; return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ${T?'ligne de trajet':'demande'} : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t1)}</textarea>
+      <button class="btn" onclick="wkShareTxt()">📤 Partager</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
   const R=rows.slice(0,T?6:5), cv=fbDrawList(WK.k,R,WK.city), cityTxt=WK.city!=='Toutes'?(T?` autour de ${WK.city}`:` autour de ${WK.city}`):'';
   const t=T?`🚗 Les covoiturages de la semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a')}`).join('\n\n')}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #LesAndelys #Eure`
-    :`🙋 Ils cherchent un covoiturage cette semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} (${r.sub})`).join('\n')}\n\n🚗 Vous faites l'un de ces trajets ? Publiez-le en 1 minute sur Covoit' Andelys : ils sont prévenus tout de suite et vous partagez vos frais d'essence.\n👉 https://covoit-andelys.fr/?s=a\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+    :`🙋 Ils cherchent un covoiturage cette semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n')}\n\n🚗 Vous faites l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+  window._wkTxt=t;
   window._fb={o:{t,k:'semaine'},cv}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
   sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button><button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
     <div class="hint">${WK.city==='Toutes'?`Publie-le sur <b>ta page</b> (${T?'dimanche 11h':'mercredi'}), puis partage le post de la page dans <b>1 groupe</b> cette semaine.`:'Choisis Facebook, puis le groupe. Dans la publication : appui long → Coller.'}</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(t)}</textarea></details>
     <button class="btn sec" onclick="fbSave()">💾 Enregistrer l'image</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
+async function wkShareTxt(){ const t=window._wkTxt||''; try{ if(navigator.share){ await navigator.share({text:t}); return; } }catch(e){ if(e?.name==='AbortError') return; } wkCopyTxt(); }
+async function wkCopyTxt(){ try{ await navigator.clipboard.writeText(window._wkTxt||''); toast('Texte copié 📋'); }catch(e){ toast('Appui long sur le texte → Copier'); } }
 function showFbText(t){ sheet(`<h2>📣 Post Facebook</h2><div class="hint">Appui long → Tout sélectionner → Copier</div><textarea rows="12" style="width:100%">${esc(t)}</textarea><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
 async function loadShareStats(){ const el=$('#astats'); if(!el||$('#ashare')) return; const {data,error}=await sb.rpc('admin_share_stats'); if(error||!data) return;
   const g=(s,e)=>(data.find(x=>x.src===s&&x.ev===e)||{}).n||0, L={m:'🔗 Partages des membres',a:'📣 Tes posts',i:'📣 Invitations'};
@@ -2553,19 +2593,25 @@ async function loadProgress(){
 let demandCache=[];
 const SLOT_TXT={matin:'le matin',midi:'en journée',soir:'le soir',tous:'à toute heure'};
 function demandFor(a,b){ return demandCache.filter(d=>(!d.from_place||d.from_place===a)&&(!d.to_place||d.to_place===b)).reduce((n,d)=>n+Number(d.n),0); }
-function useDemand(i){ const d=demandCache[i]; if(!d) return;
+function useDemand(i){ const d=demandCache[i]; if(!d) return; if(d.D){ window._dem=d.D; if(d.D.r) return showDem(d.D); window._demPend={D:d.D,m:'a'}; return applyDem(); }
   if(d.from_place){ $('#of').value=d.from_place; } if(d.to_place){ $('#ot').value=d.to_place; }
   $('#of').dispatchEvent(new Event('change')); $('#ot').dispatchEvent(new Event('change'));
   const h={matin:'07:30',midi:'12:00',soir:'17:30'}[d.slot]; if(h) $('#oh').value=h;
   $('#ot').scrollIntoView({block:'center'}); toast(d.to_place&&d.from_place?'Trajet prérempli : vérifie la date et l\'heure':'Complète l\'autre commune'); }
 async function loadDemand(){
-  const {data}=await sb.rpc('alert_demand'); demandCache=(data||[]).filter(d=>d.from_place||d.to_place);
+  let rows; const r2=await sb.rpc('alert_demand2');
+  if(!r2.error) rows=(r2.data||[]).map(d=>({...d,D:{de:d.from_place||'',vers:d.to_place||'',j:d.alert_date||'',js:d.alert_days||[],h:d.alert_time||'',c:d.slot||'tous',n:+d.n,r:!!d.has_ret,rh:d.ret_time||'',rc:d.ret_slot||'tous'}}));
+  else { const {data}=await sb.rpc('alert_demand'); rows=(data||[]).map(d=>({...d,D:{de:d.from_place||'',vers:d.to_place||'',j:'',js:[],h:'',c:d.slot||'tous',n:+d.n,r:false}})); }
+  rows=rows.filter(d=>d.from_place||d.to_place);
+  const UT=await upTrips().catch(()=>[]), cov=(D,rev)=>alertMatches({de:rev?D.vers:D.de,vers:rev?D.de:D.vers,creneau:rev?D.rc:D.c,jour:rev?'':D.j,jours:rev?[]:D.js,heure:(rev?D.rh:D.h).replace(':','h')},UT,null).length>0;
+  demandCache=rows.filter(d=>!(cov(d.D)&&(!d.D.r||cov(d.D,true))));
   const el=$('#demand'); if(!el) return;
   const top=demandCache.slice(0,5); if(!top.length){ el.innerHTML=''; return; }
-  const total=demandCache.reduce((n,d)=>n+Number(d.n),0);
-  el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px"><summary><b>🙋 ${total} passager${total>1?'s cherchent':' cherche'} un trajet</b> · <span style="color:var(--g)">Voir</span></summary>
+  const total=demandCache.reduce((n,d)=>n+Number(d.n),0), op=window._openDem; window._openDem=0;
+  el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px" ${op?'open':''}><summary><b>🙋 ${total} passager${total>1?'s cherchent':' cherche'} un trajet</b> · <span style="color:var(--g)">Voir</span></summary>
     <div class="hint">Publie l'un de ces trajets : ils seront prévenus aussitôt.</div>
-    ${top.map((d,i)=>`<div class="meta"><span><b>${esc(d.from_place||'Partout')} → ${esc(d.to_place||'Partout')}</b><br><small class="hint">${SLOT_TXT[d.slot]||''} · ${d.n} passager${d.n>1?'s':''}</small></span><button class="btn small" onclick="useDemand(${i})">Proposer</button></div>`).join('')}</details>`;
+    ${top.map((d,i)=>`<div class="meta"><span><b>${esc(d.D.de||'Partout')} ${d.D.r?'⇄':'→'} ${esc(d.D.vers||'Partout')}</b><br><small class="hint">${esc(demInfo(d.D))}</small></span><button class="btn small" onclick="useDemand(${i})">Proposer</button></div>`).join('')}</details>`;
+  if(op) el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 
 

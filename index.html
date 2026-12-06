@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06a'; let _vChk=0;
+const APP_V='2026-12-06b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -985,10 +985,10 @@ async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   const {data}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).maybeSingle();
   if(data) tripsCache.push(data); return data; }
 async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Trajet introuvable');
-  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Covoiturage ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h')}. ${eur(t.price)} la place. Réservez ici 👇`;
-  return shareWithImage({k:'trip',de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
-function shareNeed(de,vers,quand){ const url=routeUrl(de,vers,'m'), txt=`🙋 Je cherche un covoiturage ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites ce trajet ? Publiez-le sur Covoit' Andelys, je serai prévenu(e) tout de suite 👇`;
-  return shareWithImage({k:'need',de,vers,l1:quand||'',n:1}, txt, url); }
+  const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), txt=`🚗 Je fais ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h').replace(/^0(?=\d)/,'')}. Il me reste ${left} place${left>1?'s':''} à ${eur(t.price)} : partageons les frais !\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`;
+  return shareWithImage({k:'trip',me:1,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
+function shareNeed(de,vers,quand,j,js,h,c){ const url=demUrl({de,vers,j:j||'',js:(js||'').split(',').map(Number).filter(Boolean),h:(h||'').slice(0,5),c:c||'tous',n:1}).replace('s=a','s=m'), txt=`🙏 J'ai besoin de vous ! Je cherche quelqu'un qui fait ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites déjà ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : je serai prévenu(e) tout de suite et on partage les frais.\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet. Merci ! 👇`;
+  return shareWithImage({k:'need',me:1,de,vers,l1:quand||'',n:1}, txt, url); }
 const INV_TXT="Je fais du covoiturage avec Covoit' Andelys 🚗 : des trajets autour des Andelys, Vernon et Gaillon pour quelques euros. Inscription gratuite 👉";
 const invDone=()=>{ try{ return localStorage.getItem('covoit_inv_ok')==='1'; }catch(e){ return false; } };
 function invThanks(){ try{ localStorage.setItem('covoit_inv_ok','1'); }catch(e){} const b=$('#binv'); if(b){ b.classList.remove('shine'); b.innerHTML='🎉 Merci ! Inviter un autre ami'; } toast('🎉 Merci de faire grandir l\'appli !'); }
@@ -1113,7 +1113,7 @@ async function openTripFile(id){ sheet('<h2>📋 Fiche trajet</h2><div class="hi
   const T=F.trajet, d=new Date(T.depart), left=T.places-T.reservees, ST={pending:'⏳ en attente',accepted:'✅ acceptée',refused:'❌ refusée'};
   const P=F.passagers||[], I=F.interesses||[], todo=I.filter(x=>!x.reserve&&x.email);
   const ago=x=>{ if(!x) return 'jamais prévenu'; const h=Math.round((Date.now()-new Date(x))/36e5); return 'prévenu '+(h<1?'il y a moins d\'1 h':h<48?`il y a ${h} h`:`le ${new Date(x).toLocaleDateString('fr-FR')}`); };
-  const fb=`🚗 Covoiturage ${T.de} → ${T.vers}\n📅 ${dateTxt(d)} à ${hm(d)}\n👥 ${left} place${left>1?'s':''} disponible${left>1?'s':''} · ${eur(T.prix)} la place\n\nRéservez directement ici 👉 ${tripUrl(T.id,'a')}\n\nL'équipe Covoit' Andelys`;
+  const fb=`🚗 Une place libre près de chez vous !\n\n📍 ${T.de} → ${T.vers}\n📅 ${dateTxt(d)} à ${hm(d).replace(':','h').replace(/^0(?=\d)/,'')}\n👥 ${left} place${left>1?'s':''} disponible${left>1?'s':''} · ${eur(T.prix)} la place\n\nRéservez directement ici 👉 ${tripUrl(T.id,'a')}\n\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
   sheet(`<h2>📋 ${esc(T.de)} → ${esc(T.vers)}</h2>
     <div class="note"><b>${dayLabel(d)} à ${hm(d)}</b> · ${eur(T.prix)} la place<br>👤 <button class="link" style="font-size:inherit" onclick="openHistory('${T.duid}','${jsq(T.conducteur||'')}')">${esc(T.conducteur||'?')}</button> ${T.verifie?'✓ Vérifié':'⏳ non vérifié'}${T.carte?' · 🪪':''}${T.instant?' · ⚡ instantanée':''}<br>${(U=>U&&(U.car_model||'').trim()?'🚗 '+carText(U):'<b style="color:#b45309">🚗 véhicule non renseigné</b>')((openAdmin._data||[]).find(x=>x.uid===T.duid))}<br>👥 <b>${left} place${left>1?'s':''} restante${left>1?'s':''}</b> sur ${T.places}${T.rdv?`<br>📍 ${esc(T.rdv)}`:''}${T.note?`<br>💬 ${esc(T.note)}`:''}</div>
     <h3>Passagers</h3>${P.length?P.map(x=>`<div class="meta" style="display:block">${esc(x.prenom||'?')} · ${nPl(x.places)} · ${ST[x.statut]||x.statut}${x.paye?' · 💳 payé':''}<br><small style="color:var(--m)">demandé ${fdt(x.le)}</small>${x.id&&x.statut!=='refused'&&d>new Date()?` <button class="link" style="font-size:12px;color:#b91c1c" onclick="admCancelB('${x.id}','${jsq(x.prenom||'')}','${T.id}')">Annuler la réservation</button>`:''}</div>`).join(''):'<div class="hint">Aucune réservation pour l\'instant.</div>'}
@@ -1452,7 +1452,7 @@ const SLOT={matin:'matin',midi:'midi',soir:'soir',tous:'toute la journée'};
 const SLOT_FB={matin:'le matin',midi:'le midi',soir:'le soir',tous:''};
 function fbPost(de,vers,creneau,n,quand){ de=de||'Les Andelys'; vers=vers||'n\'importe où';
   const qui = n>1 ? `${n} personnes cherchent` : 'Une personne cherche';
-  const t=`🙋 Avis aux conducteurs !\n\n${qui} un covoiturage :\n📍 ${de} → ${vers}${quand?`\n📅 ${quand}`:SLOT_FB[creneau]?`\n🕐 ${SLOT_FB[creneau]}`:''}\n\n🚗 Vous faites ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : vous partagez vos frais d'essence et vous rendez service à un voisin.\n👉 https://covoit-andelys.fr/?s=a\n\n🙏 Vous ne conduisez pas ? Partagez ce post, le bon conducteur est peut-être dans vos contacts !\n\nL'équipe Covoit' Andelys\n#covoiturage #LesAndelys #Eure #entraide`;
+  const t=`🙏 ${n>1?'Ils ont':'Un voisin a'} besoin de vous !\n\n${qui} un covoiturage :\n📍 ${de} → ${vers}${quand?`\n📅 ${quand}`:SLOT_FB[creneau]?`\n🕐 ${SLOT_FB[creneau]}`:''}\n\n🚗 Vous faites déjà ce trajet ? Aidez-${n>1?'les':'le'} à se rendre à destination : publiez-le en 1 minute sur Covoit' Andelys, ${n>1?'ils sont prévenus':'il est prévenu'} tout de suite et vous partagez vos frais d'essence.\n👉 ${demUrl({de,vers,c:creneau||'tous',n})}\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
   fbImg({k:'need',de,vers,l1:quand||SLOT_FB[creneau]||'',n,t}); }
 // ===== Post Facebook avec image (admin) =====
 const FB_GROUPS={
@@ -1477,22 +1477,24 @@ function fbChip(g){ const t=fbLast(g), d=t?Math.floor((Date.now()-t)/864e5):null
   return `<button class="chip" style="${warn?'background:#fee2e2;color:#991b1b':''}" onclick="fbMark(this,'${jsq(g)}')">${warn?'⚠️ ':''}${esc(g)}${d===null?'':d===0?' · posté aujourd\'hui':` · il y a ${d} j`}</button>`; }
 function fbWrap(c,txt,max){ const w=String(txt).split(' '), L=[]; let l=''; w.forEach(x=>{ const t=l?l+' '+x:x; if(c.measureText(t).width>max&&l){ L.push(l); l=x; } else l=t; }); if(l) L.push(l); return L; }
 function fbRR(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
+function fbShareLine(c,F,S){ c.fillStyle='#fff'; c.textAlign='center'; let fs=32; const t='🔁 Partagez dans vos groupes, à vos amis, voisins, collègues…'; do{ c.font=`700 ${fs}px ${F}`; fs-=1; } while(c.measureText(t).width>S-144&&fs>20); c.fillText(t,S/2,898); c.textAlign='left'; }
 function fbDraw(o){ const S=1080, cv=document.createElement('canvas'); cv.width=cv.height=S; const c=cv.getContext('2d'), F='"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif', need=o.k==='need';
   const g=c.createLinearGradient(0,0,S,S); g.addColorStop(0,'#0f766e'); g.addColorStop(1,'#14b8a6'); c.fillStyle=g; c.fillRect(0,0,S,S);
   c.fillStyle='#fff'; c.font=`800 44px ${F}`; c.textBaseline='middle'; c.fillText('🚗 Covoit\' Andelys',72,94);
   const badge=need?(o.n>1?'🙋 Passagers en attente':'🙋 Passager en attente'):'✅ Places disponibles'; c.font=`800 34px ${F}`; const bw=c.measureText(badge).width+56;
   c.fillStyle='#fde68a'; fbRR(c,S-72-bw,64,bw,60,30); c.fill(); c.fillStyle='#78350f'; c.fillText(badge,S-72-bw+28,95);
-  c.fillStyle='#fff'; c.font=`800 76px ${F}`; c.textBaseline='alphabetic'; const T=need?['Conducteurs,','on a besoin de vous !']:['Trajet disponible','près de chez vous !']; c.fillText(T[0],72,232); c.fillText(T[1],72,316);
-  c.font=`500 34px ${F}`; c.fillText(need?(o.n>1?`${o.n} voisins cherchent un covoiturage :`:'Un voisin cherche un covoiturage :'):'Une place pour vous dans ce covoiturage :',72,376);
+  c.fillStyle='#fff'; c.font=`800 76px ${F}`; c.textBaseline='alphabetic'; const T=o.me?(need?['🙏 J\'ai besoin','de vous !']:['🚗 Je pars, il me','reste des places !']):(need?['🙏 '+(o.n>1?'Ils ont':'Un voisin a'),'besoin de vous !']:['🚗 Une place libre','près de chez vous !']); c.fillText(T[0],72,232); c.fillText(T[1],72,316);
+  c.font=`500 34px ${F}`; c.fillText(o.me?(need?'Je cherche un covoiturage :':'Une place pour vous dans ma voiture :'):need?(o.n>1?`${o.n} voisins cherchent un covoiturage :`:'Un voisin cherche un covoiturage :'):'Une place pour vous dans ce covoiturage :',72,376);
   c.fillStyle='#fff'; fbRR(c,72,410,S-144,need?110:220,28); c.fill(); c.fillStyle='#0f4c45';
   c.font=`600 32px ${F}`; const rsv=need&&o.l1?c.measureText(o.l1).width+40:0;
   let fs=50; const route=`📍 ${o.de} → ${o.vers}`; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(route).width>S-220-rsv&&fs>28); c.fillText(route,108,need?480:476);
   c.font=`600 32px ${F}`; c.fillStyle='#0f766e';
   if(need){ if(o.l1){ c.textAlign='right'; c.fillText(o.l1,S-108,480); c.textAlign='left'; } }
   else { if(o.l1) c.fillText('📅 '+o.l1,108,536); if(o.l2) c.fillText('👥 '+o.l2,108,592); }
-  const B=need?['🔔 Il sera prévenu dès que vous publiez','✅ Inscription gratuite','💶 Vous fixez votre prix (partage des frais)','✋ Vous choisissez vos passagers']:['⚡ Réservez en quelques secondes','💶 Frais partagés, petit prix','🔔 Créez une alerte pour vos trajets','✅ Inscription gratuite'];
+  const B=need?[o.me?'🔔 Je suis prévenu(e) dès que vous publiez':'🔔 Il sera prévenu dès que vous publiez','✅ Inscription gratuite','💶 Vous fixez votre prix (partage des frais)','✋ Vous choisissez vos passagers']:['⚡ Réservez en quelques secondes','💶 Frais partagés, petit prix','🔔 Créez une alerte pour vos trajets','✅ Inscription gratuite'];
   c.fillStyle='#fff'; c.font=`500 32px ${F}`; let y=need?586:690; fbWrap(c,need?'Vous faites ce trajet ? Publiez-le en 1 minute et partagez vos frais d\'essence.':'Réservez directement dans l\'appli, avec le lien sous ce post.',S-144).forEach(l=>{ c.fillText(l,72,y); y+=42; });
-  y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<910){ c.fillText(l,72,y); y+=56; } });
+  y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<850){ c.fillText(l,72,y); y+=56; } });
+  fbShareLine(c,F,S);
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
   return cv; }
 // ===== Groupes Facebook gérés dans l'admin (onglet Groupes) =====
@@ -1569,12 +1571,13 @@ function fbDrawList(k,rows,city){ const S=1080, cv=document.createElement('canva
   c.textBaseline='middle'; c.fillStyle='#fff'; c.font=`800 44px ${F}`; c.fillText('🚗 Covoit\' Andelys',72,94);
   const badge=T?'📅 Cette semaine':'🙋 Cette semaine'; c.font=`800 34px ${F}`; const bw=c.measureText(badge).width+56;
   c.fillStyle='#fde68a'; fbRR(c,S-72-bw,64,bw,60,30); c.fill(); c.fillStyle='#78350f'; c.fillText(badge,S-72-bw+28,95);
-  c.textBaseline='alphabetic'; c.fillStyle='#fff'; c.font=`800 70px ${F}`; c.fillText(T?'Les trajets':'Ils cherchent',72,228); c.fillText(T?'de la semaine !':'un covoiturage !',72,306);
+  c.textBaseline='alphabetic'; c.fillStyle='#fff'; c.font=`800 70px ${F}`; c.fillText(T?'🚗 Des places libres':'🙏 Ils ont besoin',72,228); c.fillText(T?'près de chez vous !':'de vous !',72,306);
   c.font=`500 32px ${F}`; c.fillText(T?(city!=='Toutes'?`Au départ ou à l'arrivée de ${city} :`:'Réservez votre place dans l\'appli :'):(city!=='Toutes'?`Autour de ${city}, vous faites ces trajets ?`:'Vous faites l\'un de ces trajets ?'),72,362);
-  const R=rows.slice(0,T?6:5), top=392, bot=900, gap=14, h=Math.min(118,Math.floor((bot-top-gap*(R.length-1))/R.length));
+  const R=rows.slice(0,T?6:5), top=392, bot=862, gap=14, h=Math.min(118,Math.floor((bot-top-gap*(R.length-1))/R.length));
   R.forEach((r,i)=>{ const y=top+i*(h+gap); c.fillStyle='#fff'; fbRR(c,72,y,S-144,h,24); c.fill(); c.fillStyle='#0f4c45';
     let fs=Math.min(40,Math.round(h*0.38)); const route=`${r.de} → ${r.vers}`; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(route).width>S-200&&fs>24); c.fillText(route,100,y+h*0.44);
-    c.fillStyle='#0f766e'; c.font=`600 ${Math.max(26,Math.min(30,Math.round(h*0.3)))}px ${F}`; c.fillText(r.sub,100,y+h*0.83); });
+    c.fillStyle='#0f766e'; let ss=Math.max(26,Math.min(30,Math.round(h*0.3))); do{ c.font=`600 ${ss}px ${F}`; ss-=1; } while(c.measureText(r.sub).width>S-200&&ss>18); c.fillText(r.sub,100,y+h*0.83); });
+  fbShareLine(c,F,S);
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
   return cv; }
 async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h2>📅 Posts de la semaine</h2><div class="hint">Chargement…</div>');
@@ -1584,13 +1587,13 @@ async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h
   const tabs=`<div class="chips"><button class="chip ${T?'on':''}" onclick="weekPosts('trips','Toutes')">🚗 Trajets</button><button class="chip ${T?'':'on'}" onclick="weekPosts('needs','Toutes')">🙋 Demandes</button></div>
     <div class="chips" style="margin-top:6px"><button class="chip ${WK.city==='Toutes'?'on':''}" onclick="weekPosts(null,'Toutes')">Toutes (${all.length})</button>${cities.map(([c,n])=>`<button class="chip ${c===WK.city?'on':''}" onclick="weekPosts(null,'${jsq(c)}')">${esc(c)} (${n})</button>`).join('')}</div>`;
   if(!rows.length) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">Aucune ${T?'ligne de trajet':'demande sans trajet'} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine.</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
-  if(rows.length===1){ const r=rows[0], t1=T?`🚗 Covoiturage ${r.de} → ${r.vers}\n${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`
-      :`🙋 Quelqu'un cherche un covoiturage\n\n• ${r.de} ${r.ar?'⇄':'→'} ${r.vers}\n${r.sub}\n\n🚗 Vous faites ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n👉 ${demUrl(r.D)}\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+  if(rows.length===1){ const r=rows[0], t1=T?`🚗 Une place libre près de chez vous !\n\n• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}\n\nRéservez directement dans l'appli, inscription gratuite.\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`
+      :`🙏 ${r.n>1?'Ils ont':'Un voisin a'} besoin de vous !\n\n• ${r.de} ${r.ar?'⇄':'→'} ${r.vers}\n${r.sub}\n\n🚗 Vous faites déjà ce trajet ? Aidez-${r.n>1?'les':'le'} à se rendre à destination : publiez-le en 1 minute sur Covoit' Andelys, ${r.n>1?'ils sont prévenus':'il est prévenu'} tout de suite et vous partagez vos frais d'essence.\n👉 ${demUrl(r.D)}\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
     window._wkTxt=t1; return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ${T?'ligne de trajet':'demande'} : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t1)}</textarea>
       <button class="btn" onclick="wkShareTxt()">📤 Partager</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
   const R=rows.slice(0,T?6:5), cv=fbDrawList(WK.k,R,WK.city), cityTxt=WK.city!=='Toutes'?(T?` autour de ${WK.city}`:` autour de ${WK.city}`):'';
-  const t=T?`🚗 Les covoiturages de la semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nRéservez directement dans l'appli, inscription gratuite.\nL'équipe Covoit' Andelys\n#covoiturage #LesAndelys #Eure`
-    :`🙋 Ils cherchent un covoiturage cette semaine${cityTxt}\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n')}\n\n🚗 Vous faites l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+  const t=T?`🚗 Des places libres près de chez vous cette semaine${cityTxt} !\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nDes voisins partent déjà : réservez directement dans l'appli et partagez les frais. Inscription gratuite.\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être l'un de ces trajets.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`
+    :`🙏 Ils ont besoin de vous !\nCes voisins cherchent quelqu'un pour les emmener cette semaine${cityTxt} :\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n')}\n\n🚗 Vous faites déjà l'un de ces trajets ? Aidez-les à se rendre à destination : touchez son lien et publiez-le en 1 minute sur Covoit' Andelys. La personne est prévenue tout de suite et vous partagez vos frais d'essence.\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être l'un de ces trajets.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
   window._wkTxt=t;
   window._fb={o:{t,k:'semaine'},cv}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
   sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">
@@ -1878,7 +1881,7 @@ async function saveAlert(btn){ btn.disabled=true;
   const qd=whenText(mode==='date'?$('#alja').value:null,mode==='days'?days:null,$('#alh').value||null,$('#als').value)||'';
   sheet(`<h2>🔔 Alerte créée !</h2><div class="note">Tu seras prévenu dès qu'un trajet <b>${esc(f)} → ${esc(t)}</b> est publié.</div>
     <div class="hint" style="margin-top:10px">💡 Un collègue, un voisin ou un ami fait peut-être déjà ce trajet. Partage ta demande : s'il le publie, tu es prévenu tout de suite.</div>
-    <button class="btn" style="margin-top:12px" onclick="shareNeed('${jsq(f)}','${jsq(t)}','${jsq(qd)}')">🔗 Partager ma demande</button><button class="btn sec" onclick="closeSheet()">Plus tard</button>`); }
+    <button class="btn" style="margin-top:12px" onclick="shareNeed('${jsq(f)}','${jsq(t)}','${jsq(qd)}','${mode==='date'?$('#alja').value:''}','${mode==='days'?days.join(','):''}','${$('#alh').value||''}','${$('#als').value}')">🔗 Partager ma demande</button><button class="btn sec" onclick="closeSheet()">Plus tard</button>`); }
 async function openStats(){ sheet('<h2>📊 Mon historique</h2><div class="hint">Chargement…</div>');
   const now=new Date().toISOString();
   const [dr, ps] = await Promise.all([
@@ -1901,7 +1904,7 @@ async function openStats(){ sheet('<h2>📊 Mon historique</h2><div class="hint"
     <button class="btn sec" onclick="closeSheet()">Fermer</button>`; }
 async function loadAlerts(){ const el=$('#alerts'); if(!el) return;
   const {data}=await sb.from('trip_alerts').select('*').order('created_at');
-  el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>${esc(a.from_place||'Partout')} → ${esc(a.to_place||'Partout')}<br><small class="hint">${esc(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||SLOTS[a.slot])}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.from_place&&a.to_place?`<button class="btn small sec" onclick="shareNeed('${jsq(a.from_place)}','${jsq(a.to_place)}','${jsq(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'')}')">🔗 Partager</button>`:''}<button class="btn small sec" onclick='editAlert(${esc(JSON.stringify({id:a.id,de:a.from_place,vers:a.to_place,creneau:a.slot,jour:a.alert_date,jours:a.alert_days,heure:a.alert_time?a.alert_time.slice(0,5).replace(":","h"):null}))})'>✏️ Modifier</button><button class="btn small sec" onclick="delAlert(${a.id})">Supprimer</button></span></div>`).join('')||'<div class="hint">🔔 Reçois une notif dès qu\'un trajet est publié sur ta route.</div>'; }
+  el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>${esc(a.from_place||'Partout')} → ${esc(a.to_place||'Partout')}<br><small class="hint">${esc(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||SLOTS[a.slot])}</small></span><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.from_place&&a.to_place?`<button class="btn small sec" onclick="shareNeed('${jsq(a.from_place)}','${jsq(a.to_place)}','${jsq(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'')}','${a.alert_date||''}','${(a.alert_days||[]).join(',')}','${(a.alert_time||'').slice(0,5)}','${a.slot||''}')">🔗 Partager</button>`:''}<button class="btn small sec" onclick='editAlert(${esc(JSON.stringify({id:a.id,de:a.from_place,vers:a.to_place,creneau:a.slot,jour:a.alert_date,jours:a.alert_days,heure:a.alert_time?a.alert_time.slice(0,5).replace(":","h"):null}))})'>✏️ Modifier</button><button class="btn small sec" onclick="delAlert(${a.id})">Supprimer</button></span></div>`).join('')||'<div class="hint">🔔 Reçois une notif dès qu\'un trajet est publié sur ta route.</div>'; }
 async function delAlert(id){ await sb.from('trip_alerts').delete().eq('id',id); loadAlerts(); }
 
 /* ======== Avis ======== */

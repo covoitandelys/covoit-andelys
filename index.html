@@ -86,7 +86,7 @@ header{position:relative}.hchat{position:absolute;top:16px;right:14px;width:46px
 </head>
 <body>
 <div class="app">
-  <header><button class="hchat" id="hchat" onclick="openTeam()" aria-label="Messages de l'équipe Covoit' Andelys">💬<b class="dot" id="hbadge" style="display:none"></b></button><h1>🚗 Covoit' Andelys</h1><p>Covoiturage courte distance – Les Andelys &amp; alentours</p>
+  <header><button class="hchat" id="hchat" onclick="openConvs()" aria-label="Mes messages">💬<b class="dot" id="hbadge" style="display:none"></b></button><h1>🚗 Covoit' Andelys</h1><p>Covoiturage courte distance – Les Andelys &amp; alentours</p>
     <div class="mode"><button data-mode="passenger" onclick="setMode('passenger')">🧍 Passager<b class="dot" id="mdp" style="display:none"></b></button><button data-mode="driver" onclick="setMode('driver')">🚗 Conducteur<b class="dot" id="mdd" style="display:none"></b></button></div></header>
   <div id="tbar"></div><div id="rbar"></div><div id="annc"></div>
   <main id="view"><div class="empty">Chargement…</div></main>
@@ -297,7 +297,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-07b'; let _vChk=0;
+const APP_V='2026-12-07c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -345,7 +345,7 @@ async function refreshNotif(){
   if(!user){notif={new_bookings:0,unread:{}};}
   else{const {data}=await sb.rpc('my_notifications'); if(data) notif=data;}
   { const c={b:notif.new_bookings||0, r:notif.responses||0, u:Object.values(notif.unread||{}).reduce((a,b)=>a+b,0)};
-    if(_nPrev && !document.hidden && user){ const msg=c.b>_nPrev.b?["🙋 Nouvelle demande de réservation","go('mine')"]:c.r>_nPrev.r?["✅ Réponse à ta réservation","go('mine')"]:c.u>_nPrev.u?["💬 Nouveau message","go('mine')"]:null;
+    if(_nPrev && !document.hidden && user){ const msg=c.b>_nPrev.b?["🙋 Nouvelle demande de réservation","go('mine')"]:c.r>_nPrev.r?["✅ Réponse à ta réservation","go('mine')"]:c.u>_nPrev.u?["💬 Nouveau message","openUnread()"]:null;
       if(msg){ toastAct(msg[0], msg[1]); try{ navigator.vibrate&&navigator.vibrate(200); }catch(_){} } }
     _nPrev=c; }
   const n=(notif.new_bookings||0)+(notif.responses||0)+Object.values(notif.unread||{}).reduce((a,b)=>a+b,0);
@@ -355,15 +355,34 @@ async function refreshNotif(){
   window._nTot=n; const rb=$('#rbar');
   if(rb){ const nb=notif.new_bookings||0, nr=notif.responses||0, bt=(c,bg,bd,fg,onc,html)=>`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:${bg};border-color:${bd};color:${fg};padding-right:14px" onclick="${onc}">${html}</button>`;
     rb.innerHTML=(nb&&tab!=='mine'?bt(nb,'#fff7ed','#fdba74','#9a3412',"mode='driver';try{localStorage.setItem('covoit_mode','driver')}catch(e){};go('mine')",`🙋 <span style="font-weight:800">Tu as ${nb>1?nb+' demandes':'une demande'} de réservation</span> <span style="white-space:nowrap">→ Répondre</span>`):'')
+      +(msgUnread()?bt(0,'#ecfdf5','#6ee7b7','#065f46',"openUnread()",`💬 <span style="font-weight:800">Tu as ${msgUnread()>1?msgUnread()+' nouveaux messages':'un nouveau message'}</span> <span style="white-space:nowrap;text-decoration:underline">→ Lire</span>`):'')
       +(nr&&tab!=='mine'?bt(nr,'#eff6ff','#93c5fd','#1e3a8a',"mode='passenger';try{localStorage.setItem('covoit_mode','passenger')}catch(e){};go('mine')",`✅ <span style="font-weight:800">${nr>1?nr+' réponses':'Une réponse'} à tes réservations</span> <span style="white-space:nowrap">→ Voir</span>`):''); }
   teamUnread(); touchSeen(); return notif;
 }
+const msgUnread=()=>Object.values(notif?.unread||{}).reduce((a,b)=>a+(+b||0),0);
+async function convInfo(bid){ const {data:b}=await sb.from('bookings').select('id,trip_id,passenger_id').eq('id',bid).maybeSingle(); if(!b) return null;
+  const t=await getTrip(b.trip_id); if(!t) return null; const mineDrv=t.driver_id===user.id;
+  let other=mineDrv?'':(t.driver?.first_name||'Le conducteur'); if(mineDrv){ const {data:p}=await sb.from('profiles').select('first_name').eq('id',b.passenger_id).maybeSingle(); other=p?.first_name||'Le passager'; }
+  return {bid, other, label:`${t.from_place} → ${t.to_place} · ${dateTxt(new Date(t.depart_at))}`}; }
+async function openUnread(){ const ids=Object.entries(notif?.unread||{}).filter(([,n])=>+n>0).map(([k])=>k);
+  if(ids.length===1){ const c=await convInfo(ids[0]); if(c) return openChat(c.bid,c.other); }
+  if(ids.length>1||TEAM_UNREAD) return openConvs(); toast('Aucun nouveau message'); go('mine'); }
+async function openConvs(){ if(!user) return openTeam(); sheet('<h2>💬 Mes messages</h2><div class="hint">Chargement…</div>');
+  const ids=Object.entries(notif?.unread||{}).filter(([,n])=>+n>0); const L=(await Promise.all(ids.map(async([k,n])=>{ const c=await convInfo(k); return c&&{...c,n:+n}; }))).filter(Boolean);
+  if(!L.length&&!TEAM_UNREAD) return openTeam();
+  sheet(`<h2>💬 Mes messages</h2>${L.map(c=>`<button class="meta" style="width:100%;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openChat('${c.bid}','${jsq(c.other)}')"><span><b>${esc(c.other)}</b> <span class="tag" style="background:#dc2626;color:#fff">${c.n} nouveau${c.n>1?'x':''}</span><br><small class="hint">${esc(c.label)}</small></span><span>›</span></button>`).join('')}
+    <button class="meta" style="width:100%;text-align:left;cursor:pointer;background:#fff;border:1px solid var(--b);border-radius:12px;padding:10px 12px;margin-bottom:6px" onclick="openTeam()"><span><b>L'équipe Covoit' Andelys</b> ${TEAM_UNREAD?`<span class="tag" style="background:#dc2626;color:#fff">${TEAM_UNREAD} nouveau${TEAM_UNREAD>1?'x':''}</span>`:''}<br><small class="hint">Une question, un souci ? Écris-nous</small></span><span>›</span></button>
+    <div class="hint">Tes autres conversations sont dans <b>Mes trajets</b>, sur chaque trajet (bouton 💬 Message).</div><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 function appBadge(){ const tot=(window._nTot||0)+(TEAM_UNREAD||0); try{ if('setAppBadge' in navigator){ tot?navigator.setAppBadge(tot).catch(()=>{}):navigator.clearAppBadge().catch(()=>{}); } }catch(e){} }
 async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('send_test_push'); btn.disabled=false;
   if(error) return toast(/send_test_push/.test(error.message||'')?'Test indisponible pour le moment':errMsg(error));
   toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
 function goTo(g){ if(g==='bug') return openBug();
+  if(g==='msg') return refreshNotif().then(()=>openUnread());
+  if(g==='equipe') return openTeam();
+  if(g==='badge') return goProf('sec-verif','vcard');
+  if(g==='resa'||g==='mine'){ if(g==='resa'){ mode='passenger'; try{localStorage.setItem('covoit_mode','passenger')}catch(e){} } return go('mine'); }
   if(g==='alerte'){ tab='profile'; render(); return setTimeout(()=>openAlert(),300); }
   if(g==='inviter'){ tab='profile'; render(); setTimeout(()=>{ const b=$('#binv'); if(b){ b.scrollIntoView({behavior:'smooth',block:'center'}); toast('Appuie sur « Inviter un ami » 👇'); } },450); return; }
   if(g==='chercher'){ mode='passenger'; try{localStorage.setItem('covoit_mode','passenger')}catch(e){} return go('search'); }
@@ -2158,7 +2177,7 @@ let TEAM_UNREAD=0, MYP=null;
 async function teamUnread(){ if(!user){ TEAM_UNREAD=0; } else { const {data,error}=await sb.rpc('team_unread'); TEAM_UNREAD=error?0:(data||0); }
   const tb=$('#tbar'); if(tb) tb.innerHTML=TEAM_UNREAD?`<button class="annc" style="display:block;width:calc(100% - 24px);text-align:left;cursor:pointer;background:#ecfdf5;border-color:#6ee7b7;color:#065f46;padding-right:14px" onclick="openTeam()">💬 <span style="font-weight:800">Tu as ${TEAM_UNREAD>1?TEAM_UNREAD+' messages':'un message'} de l'équipe Covoit' Andelys</span> <span style="white-space:nowrap;text-decoration:underline">→ Lire</span></button>`:'';
   const b=$('#pbadge'); if(b){ b.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; b.style.display=TEAM_UNREAD?'inline-block':'none'; }
-  const hc=$('#hchat'), hb=$('#hbadge'); if(hc) hc.style.display=user&&!me?.is_admin?'flex':'none'; if(hb){ hb.textContent=TEAM_UNREAD>9?'9+':TEAM_UNREAD; hb.style.display=TEAM_UNREAD?'inline-block':'none'; }
+  const hc=$('#hchat'), hb=$('#hbadge'), HU=(TEAM_UNREAD||0)+msgUnread(); if(hc) hc.style.display=user&&!me?.is_admin?'flex':'none'; if(hb){ hb.textContent=HU>9?'9+':HU; hb.style.display=HU?'inline-block':'none'; }
   const t=$('#tbadge'); if(t){ t.textContent=TEAM_UNREAD?(t.closest('.ptile')?TEAM_UNREAD:` (${TEAM_UNREAD})`):''; } appBadge(); }
 // Fil de discussion (membre ou admin)
 function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit-andelys\.fr[^\s<]*)/gi, u=>{ let tail=''; while(/[.,;:!?)»]$/.test(u)){ tail=u.slice(-1)+tail; u=u.slice(0,-1); }

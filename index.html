@@ -58,6 +58,7 @@ nav button span{display:block;font-size:22px}nav button.on{color:var(--g)}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
 .ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.ptile{position:relative;border:1px solid var(--b);background:#fff;border-radius:16px;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1.25;color:var(--t)}.ptile i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}.ptile small{display:block;font-weight:400;color:var(--m);font-size:12px}.ptile b{position:absolute;top:6px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}.ptile b:empty{display:none}.pttl{margin:16px 4px 6px;font-size:13px;font-weight:800;color:var(--m);text-transform:uppercase;letter-spacing:.04em}.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.06)}}.shine{position:relative;overflow:hidden}.shine::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite}@keyframes shine{0%,60%{left:-60%}100%{left:130%}}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--b);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
 .msgs{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.chatbox{resize:none;min-height:48px;max-height:140px;overflow-y:auto;line-height:1.35}
 .msg{padding:8px 12px;border-radius:14px;max-width:80%;font-size:15px;background:#f3f4f6;align-self:flex-start;white-space:pre-line}.msg small{white-space:normal}.msg.me .qbox{background:rgba(255,255,255,.15)!important;color:rgba(255,255,255,.9)!important;border-left-color:#fff!important}.flash{animation:flash 1.6s ease}@keyframes flash{0%,60%{box-shadow:0 0 0 3px #22c55e}100%{box-shadow:0 0 0 0 transparent}}.lkb{display:inline-block;background:#e6f4f1;color:var(--g)!important;border-radius:10px;padding:2px 9px;margin:2px 0;font-weight:700;text-decoration:none!important;white-space:nowrap}.msg.me{background:var(--g);color:#fff;align-self:flex-end}
 .dot{display:inline-block;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center;margin-left:4px}
 nav button{position:relative}nav .dot{position:absolute;top:0;left:55%}
@@ -297,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-07g'; let _vChk=0;
+const APP_V='2026-12-07h'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -380,6 +381,9 @@ async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('sen
   toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
 function goTo(g){ if(g==='bug') return openBug();
+  if(g==='installer') return installApp();
+  if(g==='paiement') return goProf('sec-pay','sec-pay');
+  if(g==='mestrajets'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); }
   if(g==='msg') return refreshNotif().then(()=>openUnread());
   if(g==='equipe') return openTeam();
   if(g==='badge') return goProf('sec-verif','vcard');
@@ -390,6 +394,24 @@ function goTo(g){ if(g==='bug') return openBug();
   if(g==='proposer'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('offer'); }
   if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const nb=$('#nbtn'), el=g==='vehicule'?$('#pcm'):(nb&&nb.offsetParent?nb:$('#ntest')); if(!el||!el.offsetParent&&g!=='vehicule') return; el.scrollIntoView({behavior:'smooth',block:'center'});
   el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else if(el===nb) toast('👇 Appuie sur « Activer les notifications »'); },450); }
+// Zone de message qui s'agrandit et garde les retours à la ligne
+function growBox(t){ if(!t) return; t.style.height='auto'; t.style.height=Math.min(t.scrollHeight+2,140)+'px'; }
+document.addEventListener('input',e=>{ if(e.target.classList?.contains('chatbox')) growBox(e.target); });
+new MutationObserver(()=>document.querySelectorAll('.chatbox').forEach(t=>{ if(!t.value&&t.style.height) t.style.height=''; else if(t.value&&t._v!==t.value){ t._v=t.value; growBox(t); } })).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+// Réponses rapides (tchat admin)
+const QR=[
+ ['🔔 Activer les notifications',n=>`Bonjour ${n} 👋\n\nPense à activer les notifications : tu seras prévenu(e) dès qu'on réserve ta place, qu'un passager te contacte ou qu'un trajet correspond à ta recherche.\nhttps://covoit-andelys.fr/?go=notifs`],
+ ['🪪 Demander le badge vérifié',n=>`Bonjour ${n} 👋\n\nTu peux demander ton badge ✓ Vérifié : il rassure les autres membres et tes trajets ou tes demandes sont acceptés plus facilement. Il faut juste ta pièce d'identité (et ton permis + ton assurance si tu conduis).\nhttps://covoit-andelys.fr/?go=badge`],
+ ['🚗 Véhicule et plaque',n=>`Bonjour ${n} 👋\n\nPense à compléter ton véhicule (modèle, couleur et plaque) : tes passagers reconnaîtront ta voiture au rendez-vous. La plaque n'est montrée qu'aux passagers que tu acceptes.\nhttps://covoit-andelys.fr/?go=vehicule`],
+ ['💶 Choisir son paiement',n=>`Bonjour ${n} 👋\n\nPour que tes passagers sachent comment te payer, choisis ton moyen de paiement : carte (paiement garanti) et/ou espèces. Ça prend une minute.\nhttps://covoit-andelys.fr/?go=paiement`],
+ ['🕐 Vérifier l\'heure d\'un trajet',n=>`Bonjour ${n} 👋\n\nPetite vérification : l'heure de ton trajet est-elle la bonne ? Si besoin, tu peux la corriger avec « Modifier » dans Mes trajets.\nhttps://covoit-andelys.fr/?go=mestrajets`],
+ ['🔎 Créer une alerte',n=>`Bonjour ${n} 👋\n\nPas encore de trajet pour toi ? Crée une alerte : tu seras prévenu(e) dès qu'un conducteur publie ton trajet.\nhttps://covoit-andelys.fr/?go=alerte`],
+ ['📲 Installer l\'appli',n=>`Bonjour ${n} 👋\n\nTu peux installer Covoit' Andelys sur ton téléphone, c'est gratuit et sans passer par le Play Store. Tu l'auras toujours sous la main.\nhttps://covoit-andelys.fr/?go=installer`],
+ ['🙏 Merci et partage',n=>`Merci ${n} 🙏\n\nSi l'appli te plaît, parle-en autour de toi : plus on est nombreux, plus il y a de trajets pour tout le monde.\nhttps://covoit-andelys.fr/?go=inviter`]];
+function qrToggle(){ const el=$('#qrl'); if(!el) return; if(el.style.display!=='none'){ el.style.display='none'; return; }
+  el.innerHTML=QR.map((q,i)=>`<button class="btn sec small" style="width:100%;text-align:left;margin:4px 0" onclick="qrUse(${i})">${q[0]}</button>`).join(''); el.style.display='block'; }
+function qrUse(i){ const nm=window._qrName||''; const t=$('#atx'); if(!t) return;
+  t.value=QR[i][1](nm)+'\n\nL\'équipe Covoit\' Andelys'; $('#qrl').style.display='none'; growBox(t); t.focus(); t.setSelectionRange(0,0); t.scrollTop=0; }
 function toastAct(txt, act){ let el=document.getElementById('tact'); if(!el){ el=document.createElement('button'); el.id='tact'; el.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:14px;padding:14px 16px;background:#0f766e;color:#fff;font:inherit;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer'; document.body.appendChild(el); }
   el.innerHTML=esc(txt)+' <span style="float:right">Voir →</span>'; el.onclick=()=>{ tactDone(); (new Function(act))(); }; clearTimeout(el._t); el._t=setTimeout(tactDone,7000);
   ibarPause(); const fb=$('#feedb'); if(fb&&fb.classList.contains('on')){ fb.classList.remove('on'); clearTimeout(feedTimer); feedBusy=false; } }
@@ -2201,7 +2223,7 @@ function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit
   const g=own&&(/[?&]go=([a-z]+)/i.exec(href)||[])[1], lab=g?LINK_LABEL[g]:/facebook\.com/i.test(href)?'👍 Notre page Facebook':own&&/[?&]t=/.test(href)?'🚗 Voir le trajet':own&&/[?&]p=1/.test(href)?'🙋 Voir la demande':own&&!/[?&](de|vers|h)=/.test(href)?'📱 Ouvrir l\'appli':'';
   if(lab) return `<a href="${href}" class="lkb" ${own?'':'target="_blank" rel="noopener"'}>${lab}</a>${tail}`;
   return `<a href="${href}" ${own?'':'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${u}</a>${tail}`; }); }
-const LINK_LABEL={notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes'};
+const LINK_LABEL={badge:'🪪 Mon badge',paiement:'💶 Choisir mon paiement',installer:'📲 Installer l\'appli',mestrajets:'🚗 Mes trajets',notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes'};
 async function _admCopy(id){ const m=(window._admMsgs||[]).find(x=>x.id===id); if(!m) return; try{ await navigator.clipboard.writeText(m.body); toast('Texte copié 📋'); }catch(e){ toast('Copie impossible : appui long sur le texte'); } }
 const QRE=/^↩️ « ([^\n]*) »\n/;
 const msgHtml=b=>{ const q=QRE.exec(b||''); return q?`<div class="qbox" onclick="chatJump(this)" data-q="${esc(q[1])}" style="cursor:pointer;background:rgba(0,0,0,.06);border-left:3px solid var(--g);border-radius:8px;padding:4px 8px;margin:2px 0 6px;font-size:13px;color:var(--m);white-space:normal">↩️ ${esc(q[1])}</div>${linkify(b.slice(q[0].length))}`:linkify(b); };
@@ -2221,7 +2243,7 @@ const tkey=L=>L.map(m=>m.id+':'+m.body.length+(m.edited?'e':'')+(m.read?'r':''))
 async function openTeam(){ if(!user) return toast('Connecte-toi pour écrire à l\'équipe'); const P=!!MYP;
   sheet(`<h2>💬 Écrire à l'équipe</h2><div class="hint">⏱️ ${TEAM_DELAY} ${P?'Pour un échange plus long, écrivez-nous aussi sur WhatsApp.':'Pour une réservation ou un trajet, passe par la conversation avec le conducteur ou le passager.'}</div>
     <div class="msgs" id="tmsgs"><div class="hint">Chargement…</div></div>
-    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div><div class="row"><input id="ttx" placeholder="${P?'Votre message':'Ton message'}" maxlength="1000"><button class="btn small" style="flex:none" id="tsend">Envoyer</button></div>
+    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div><div class="row" style="align-items:flex-end"><textarea class="chatbox" rows="1" id="ttx" placeholder="${P?'Votre message':'Ton message'}" maxlength="1000"></textarea><button class="btn small" style="flex:none" id="tsend">Envoyer</button></div>
     <button class="btn sec" onclick="closeSheet()">Fermer</button>`);
   let n=-1;
   const load=async()=>{ const {data,error}=await sb.rpc('team_thread'); const box=$('#tmsgs'); if(!box) return;
@@ -2231,7 +2253,7 @@ async function openTeam(){ if(!user) return toast('Connecte-toi pour écrire à 
   chatReplyOff(); const send=async()=>{ const raw=$('#ttx').value.trim(); if(!raw) return; const body=withQuote(raw); $('#ttx').value=''; $('#tsend').disabled=true;
     const {error}=await sb.rpc('team_send',{p_body:body}); $('#tsend').disabled=false;
     if(error){ $('#ttx').value=raw; return toast(errMsg(error)+' : ton message est gardé, réessaie'); } load(); };
-  $('#tsend').onclick=send; $('#ttx').onkeydown=e=>{ if(e.key==='Enter') send(); };
+  $('#tsend').onclick=send; 
   await load(); clearInterval(chatTimer); chatTimer=setInterval(load,6000); }
 // Espace partenaire (dans l'onglet Profil)
 function teamCard(){ return `<div id="pspace"></div><div class="card" id="tcard"><h3>💬 Une question ?</h3><div class="hint">Écris directement à l'équipe Covoit' Andelys. ${TEAM_DELAY}</div><button class="btn sec" onclick="openTeam()">💬 Écrire à l'équipe<b id="tbadge"></b></button></div>`; }
@@ -2269,9 +2291,9 @@ function drawTeamAdmin(){ const el=$('#amsg'); if(!el) return;
 async function openAdmThread(uid,name,shop){
   sheet(`<h2>💬 ${esc(name||'Membre')}${shop?` <small style="font-weight:400">· 🤝 ${esc(shop)}</small>`:''}</h2><div class="hint"><span id="aseen">${seenTxt(uid)}${pushTxt(uid)}</span><br>Ta réponse part au nom de « L'équipe Covoit' Andelys », avec une notification (ou un e-mail s'il n'a pas activé les notifications).${shop?' Partenaire : vouvoiement.':''}</div>
     <div class="msgs" id="amsgs"><div class="hint">Chargement…</div></div>
-    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div><div class="row"><input id="atx" placeholder="Ta réponse" maxlength="1000"><button class="btn small" style="flex:none" id="asend">Envoyer</button></div><button class="link" id="acanc" style="display:none" onclick="_admCancel()">Annuler la modification</button>
+    <div id="rq" style="display:none;justify-content:space-between;align-items:center;gap:8px;background:#e6f4f1;border-radius:10px;padding:6px 10px;margin-top:6px;font-size:13px"></div>${shop?'':`<button class="link" style="margin-top:6px" onclick="qrToggle()">⚡ Réponses rapides</button><div id="qrl" style="display:none"></div>`}<div class="row" style="align-items:flex-end"><textarea id="atx" class="chatbox" rows="1" placeholder="Ta réponse" maxlength="1000"></textarea><button class="btn small" style="flex:none" id="asend">Envoyer</button></div><button class="link" id="acanc" style="display:none" onclick="_admCancel()">Annuler la modification</button>
     <button class="btn sec" onclick="openHistory('${uid}','${jsq(name||'')}')">👤 Voir sa fiche</button><button class="btn sec" onclick="closeSheet();loadTeamAdmin()">← Retour</button>`);
-  let n=-1, editId=null, MS=[];
+  let n=-1, editId=null, MS=[]; window._qrName=(name||'').trim().split(' ')[0];
   window._admEdit=id=>{ const m=MS.find(x=>x.id===id); if(!m) return; editId=id; $('#atx').value=m.body; $('#atx').focus(); $('#asend').textContent='Modifier'; $('#acanc').style.display=''; };
   window._admCancel=()=>{ editId=null; $('#atx').value=''; $('#asend').textContent='Envoyer'; $('#acanc').style.display='none'; };
   window._admDel=async(id,a)=>{ if(!a.dataset.ok){ a.dataset.ok=1; a.textContent='⚠️ Confirmer la suppression ?'; setTimeout(()=>{ if(a.isConnected){ delete a.dataset.ok; a.textContent='🗑️ Supprimer'; } },4000); return; }
@@ -2284,7 +2306,7 @@ async function openAdmThread(uid,name,shop){
     if(editId){ const id=editId; const {error}=await sb.rpc('admin_team_edit',{p_id:id,p_body:body}); $('#asend').disabled=false; if(error){ $('#atx').value=body; return toast(errMsg(error)); } _admCancel(); toast('Message modifié ✅'); return load(); }
     const {error}=await sb.rpc('admin_team_send',{p_user:uid,p_body:body}); $('#asend').disabled=false;
     if(error){ $('#atx').value=body; return toast(errMsg(error)); } if(window._relPending===uid){ window._relPending=null; relMark([uid]); } load(); };
-  $('#asend').onclick=send; $('#atx').onkeydown=e=>{ if(e.key==='Enter') send(); };
+  $('#asend').onclick=send; 
   await load(); clearInterval(chatTimer); chatTimer=setInterval(load,6000); }
 
 // ===== Admin : contacts partenaires =====
@@ -2752,7 +2774,7 @@ async function logout(){await sb.auth.signOut();user=null;me=null;toast('Déconn
 async function openChat(bid, other){
   sheet(`<h2>💬 ${esc(other||'Conversation')}</h2><div class="hint">Échangez ici le point de rendez-vous. Ne partagez pas d'informations sensibles.</div>
     <div class="msgs" id="msgs"><div class="hint">Chargement…</div></div>
-    <div class="row"><input id="mtx" placeholder="Ton message" maxlength="1000"><button class="btn small" style="flex:none" id="msend">Envoyer</button></div>
+    <div class="row" style="align-items:flex-end"><textarea id="mtx" class="chatbox" rows="1" placeholder="Ton message" maxlength="1000"></textarea><button class="btn small" style="flex:none" id="msend">Envoyer</button></div>
     <button class="btn sec" onclick="closeSheet()">Fermer</button><button class="link" style="margin-top:6px" onclick="reportUser(null,'${bid}')">🚩 Signaler un problème</button>`);
   let lastMarked='', editId=null, MS=[];
   const editable = m => m.sender_id===user.id && Date.now()-new Date(m.created_at) < 5*6e4;
@@ -2768,7 +2790,7 @@ async function openChat(bid, other){
   const send=async()=>{const body=$('#mtx').value.trim();if(!body)return;$('#mtx').value='';
     if(editId){ const id=editId; editId=null; $('#msend').textContent='Envoyer'; const {error}=await sb.rpc('edit_message',{m:id,new_body:body}); if(error){ $('#mtx').value=body; return toast(errMsg(error)); } return load(); }
     const {error}=await sb.from('messages').insert({booking_id:bid,body});if(error){ if($('#mtx')&&!$('#mtx').value) $('#mtx').value=body; return toast(errMsg(error)+' : ton message est gardé, réessaie'); } load();};
-  $('#msend').onclick=send; $('#mtx').onkeydown=e=>{if(e.key==='Enter')send();};
+  $('#msend').onclick=send; 
   await load(); $('#msgs').scrollTop=1e6; clearInterval(chatTimer); chatTimer=setInterval(load,4000);
 }
 

@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06d'; let _vChk=0;
+const APP_V='2026-12-06e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -916,7 +916,7 @@ function checkMailSheet(email, fromLogin){
   sheet(`<h2>📧 Vérifie ta boîte mail</h2>${fromLogin?'<p>Ton adresse n\'est pas encore confirmée.</p>':''}<p>Nous avons envoyé un e-mail à<br><b>${esc(email)}</b></p>
     <label>🔢 Saisis le code reçu par e-mail</label><input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456" style="font-size:24px;letter-spacing:6px;text-align:center">
     <button class="btn" id="otpgo" onclick="verifyCode('${jsq(email)}','signup',this)">Valider</button>
-    <div class="note">📂 Pas reçu ? Regarde dans tes <b>spams / courrier indésirable</b> (ça peut prendre 2-3 minutes). Tu peux aussi appuyer sur le bouton <b>Confirmer mon adresse</b> dans l'e-mail.</div>
+    <div class="note">📂 Pas reçu ? Regarde dans tes <b>spams / courrier indésirable</b> (ça peut prendre 2-3 minutes). Le code est valable 1 heure : passé ce délai, appuie sur « Renvoyer l'e-mail ».</div>
     <button class="btn sec" id="rsnd" onclick="resendConfirm('${jsq(email)}',this)">Renvoyer l'e-mail</button><button class="btn sec" onclick="fixMailAddr()">✏️ Modifier mon adresse</button>`);
   setTimeout(()=>$('#otp')?.focus(),300); }
 function fixMailAddr(){ closeSheet(); const e=$('#aem'); if(!e) return go('profile'); e.focus(); e.select(); toast('Corrige ton adresse puis appuie de nouveau sur « Créer mon compte »'); }

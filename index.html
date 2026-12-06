@@ -290,7 +290,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-06b'; let _vChk=0;
+const APP_V='2026-12-06c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -356,7 +356,9 @@ async function testPush(btn){ btn.disabled=true; const {error}=await sb.rpc('sen
   if(error) return toast(/send_test_push/.test(error.message||'')?'Test indisponible pour le moment':errMsg(error));
   toast('🔔 Notification envoyée ! Elle doit arriver dans quelques secondes'); }
 // maj58 : activité (vu pour la dernière fois), visible par l'admin seulement
-function goTo(g){ if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const nb=$('#nbtn'), el=g==='vehicule'?$('#pcm'):(nb&&nb.offsetParent?nb:$('#ntest')); if(!el||!el.offsetParent&&g!=='vehicule') return; el.scrollIntoView({behavior:'smooth',block:'center'});
+function goTo(g){ if(g==='chercher'){ mode='passenger'; try{localStorage.setItem('covoit_mode','passenger')}catch(e){} return go('search'); }
+  if(g==='proposer'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('offer'); }
+  if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const nb=$('#nbtn'), el=g==='vehicule'?$('#pcm'):(nb&&nb.offsetParent?nb:$('#ntest')); if(!el||!el.offsetParent&&g!=='vehicule') return; el.scrollIntoView({behavior:'smooth',block:'center'});
   el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else if(el===nb) toast('👇 Appuie sur « Activer les notifications »'); },450); }
 function toastAct(txt, act){ let el=document.getElementById('tact'); if(!el){ el=document.createElement('button'); el.id='tact'; el.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;border:0;border-radius:14px;padding:14px 16px;background:#0f766e;color:#fff;font:inherit;font-weight:700;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer'; document.body.appendChild(el); }
   el.innerHTML=esc(txt)+' <span style="float:right">Voir →</span>'; el.onclick=()=>{ el.remove(); (new Function(act))(); }; clearTimeout(el._t); el._t=setTimeout(()=>el.remove(),7000); }
@@ -1061,7 +1063,7 @@ function applyDem(){ const P=window._demPend; if(!P||!$('#of')) return; window._
   const chk=()=>{ if($('#of').value!==a||$('#ot').value!==b) $('#odemb')?.remove(); }; $('#of').addEventListener('change',chk); $('#ot').addEventListener('change',chk);
   window.scrollTo({top:0,behavior:'smooth'}); if(!h) toast('Choisis ton heure de départ'); }
 async function openLinks(){ const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
-  if(q.get('go')){ const g=q.get('go'); history.replaceState(null,'',location.pathname); if(user) return goTo(g); setNext({type:'go',go:g}); toast('Connecte-toi pour continuer'); tab='profile'; return render(); }
+  if(q.get('go')){ const g=q.get('go'); history.replaceState(null,'',location.pathname); if(user||g==='chercher') return goTo(g); setNext({type:'go',go:g}); toast('Connecte-toi pour continuer'); tab='profile'; return render(); }
   if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } setNext({type:'chat'}); toast('Connecte-toi pour lire le message de l\'équipe'); tab='profile'; return render(); }
   if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
   if(q.get('p')==='1'){ const D=demFromQ(q); history.replaceState(null,'',location.pathname); if(user) return showDem(D); setNext({type:'dem',d:D}); toast('Inscris-toi ou connecte-toi pour proposer ce trajet'); tab='profile'; return render(); }

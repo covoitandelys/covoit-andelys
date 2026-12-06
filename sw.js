@@ -38,7 +38,7 @@ self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const url = new URL(pick(e.notification.data && e.notification.data.url, e.notification.title), self.location.href).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.focus(); return c.navigate ? c.navigate(url) : null; }
+    for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.postMessage({ go: url }); return c.focus(); } // l'appli déjà ouverte va elle-même au bon écran
     return self.clients.openWindow(url);
   }));
 });

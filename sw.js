@@ -13,6 +13,8 @@ function goUrl(t){ t=String(t||'');
   if(/badge|vérifi/i.test(t)) return './?go=badge';
   if(/départ|annul|paiement|trajet|réservation/i.test(t)) return './?go=mine';
   return './'; }
+// Un lien vers la page d'accueil ne compte pas : on choisit le bon écran d'après le titre
+function pick(u,t){ u=String(u||''); return (!u || /^(\.?\/?|https?:\/\/[^/]+\/?)$/.test(u)) ? goUrl(t) : u; }
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data && e.data.text() }; }
@@ -26,7 +28,7 @@ self.addEventListener('push', (e) => {
     body, icon: 'icon-192.png', badge: 'badge-96.png', tag: d.tag || ('m:' + title + '|' + body).slice(0, 200),
     renotify: resa, vibrate: resa ? [300, 120, 300, 120, 300] : [200], requireInteraction: ask, timestamp: Date.now(),
     actions: ask ? [{ action: 'open', title: '👀 Voir la demande' }] : [],
-    data: { url: d.url || goUrl(title) }, // ouvre directement le bon écran (même règle que les e-mails)
+    data: { url: pick(d.url, title) }, // ouvre directement le bon écran (même règle que les e-mails)
   };
   const badge = (self.navigator && self.navigator.setAppBadge) ? self.navigator.setAppBadge().catch(() => {}) : null; // pastille sur l'icône
   e.waitUntil(Promise.all([self.registration.showNotification(title, opts), badge]));
@@ -34,7 +36,7 @@ self.addEventListener('push', (e) => {
 
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.href).href;
+  const url = new URL(pick(e.notification.data && e.notification.data.url, e.notification.title), self.location.href).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     for (const c of list) if (c.url.startsWith(self.registration.scope)) { c.focus(); return c.navigate ? c.navigate(url) : null; }
     return self.clients.openWindow(url);

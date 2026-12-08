@@ -6,6 +6,7 @@ self.addEventListener('fetch', () => {}); // nécessaire pour que l'appli soit i
 // Quel écran ouvrir selon le titre de la notification (même règle que notif_go côté serveur)
 function goUrl(t){ t=String(t||'');
   if(/relancer/i.test(t)) return './?admin=dem';
+  if(/t['’]écrit/i.test(t)) return './?go=admin';
   if(/message|^\s*💬/i.test(t)) return /équipe/i.test(t)?'./?go=equipe':'./?go=msg';
   if(/nouvelle demande|demande de réservation|en attente|attend ta réponse/i.test(t)) return './?go=demandes';
   if(/demande acceptée|non retenue|refus/i.test(t)) return './?go=resa';

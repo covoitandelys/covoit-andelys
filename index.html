@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-08d'; let _vChk=0;
+const APP_V='2026-12-08e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1638,7 +1638,10 @@ function fbChip(g){ const t=fbLast(g), d=t?Math.floor((Date.now()-t)/864e5):null
   return `<button class="chip" style="${warn?'background:#fee2e2;color:#991b1b':''}" onclick="fbMark(this,'${jsq(g)}')">${warn?'⚠️ ':''}${esc(g)}${d===null?'':d===0?' · posté aujourd\'hui':` · il y a ${d} j`}</button>`; }
 function fbWrap(c,txt,max){ const w=String(txt).split(' '), L=[]; let l=''; w.forEach(x=>{ const t=l?l+' '+x:x; if(c.measureText(t).width>max&&l){ L.push(l); l=x; } else l=t; }); if(l) L.push(l); return L; }
 function fbRR(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
-function fbShareLine(c,F,S){ c.fillStyle='#fff'; fbRR(c,72,852,S-144,62,24); c.fill(); c.fillStyle='#0f4c45'; c.textAlign='center'; c.textBaseline='middle'; let fs=36; const t='📢 Partagez ! Un voisin cherche peut-être ce trajet'; do{ c.font=`800 ${fs}px ${F}`; fs-=1; } while(c.measureText(t).width>S-190&&fs>22); c.fillText(t,S/2,884); c.textAlign='left'; c.textBaseline='alphabetic'; }
+function fbShareLine(c,F,S){ c.fillStyle='#f97316'; fbRR(c,72,800,S-144,112,26); c.fill(); c.fillStyle='#fff'; c.textAlign='center'; c.textBaseline='middle';
+  let fs=46; const a='🔁 PARTAGEZ CE POST !'; do{ c.font=`900 ${fs}px ${F}`; fs-=1; } while(c.measureText(a).width>S-200&&fs>28); c.fillText(a,S/2,838);
+  let f2=30; const b='Dans vos groupes, à vos amis, voisins, collègues…'; do{ c.font=`700 ${f2}px ${F}`; f2-=1; } while(c.measureText(b).width>S-200&&f2>20); c.fillText(b,S/2,882);
+  c.textAlign='left'; c.textBaseline='alphabetic'; }
 function fbDraw(o){ const S=1080, cv=document.createElement('canvas'); cv.width=cv.height=S; const c=cv.getContext('2d'), F='"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif', need=o.k==='need';
   const g=c.createLinearGradient(0,0,S,S); g.addColorStop(0,'#0f766e'); g.addColorStop(1,'#14b8a6'); c.fillStyle=g; c.fillRect(0,0,S,S);
   c.fillStyle='#fff'; c.font=`800 44px ${F}`; c.textBaseline='middle'; c.fillText('🚗 Covoit\' Andelys',72,94);
@@ -1654,7 +1657,7 @@ function fbDraw(o){ const S=1080, cv=document.createElement('canvas'); cv.width=
   else { if(o.l1) c.fillText('📅 '+o.l1,108,536); if(o.l2) c.fillText('👥 '+o.l2,108,592); }
   const B=need?[o.me?'🔔 Je suis prévenu(e) dès que vous publiez':'🔔 Il sera prévenu dès que vous publiez','✅ Inscription gratuite','💶 Vous fixez votre prix (partage des frais)','✋ Vous choisissez vos passagers']:['⚡ Réservez en quelques secondes','💶 Frais partagés, petit prix','🔔 Créez une alerte pour vos trajets','✅ Inscription gratuite'];
   c.fillStyle='#fff'; c.font=`500 32px ${F}`; let y=need?586:690; fbWrap(c,need?'Vous faites ce trajet ? Publiez-le en 1 minute et partagez vos frais d\'essence.':'Réservez directement dans l\'appli, avec le lien sous ce post.',S-144).forEach(l=>{ c.fillText(l,72,y); y+=42; });
-  y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<836){ c.fillText(l,72,y); y+=56; } });
+  y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<790){ c.fillText(l,72,y); y+=56; } });
   fbShareLine(c,F,S);
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
   return cv; }
@@ -1716,7 +1719,7 @@ async function fbSave(){ const b=await fbBlob(), u=URL.createObjectURL(b), a=doc
 const WK_CITIES=['Toutes','Les Andelys','Vernon','Gaillon','Louviers','Évreux'];
 const WK={k:'trips',city:'Toutes'};
 const wkIn=(r,c)=>c==='Toutes'||[r.de,r.vers].some(v=>(v||'').toLowerCase().includes(c.toLowerCase()));
-const WK_SHARE='📢 Partagez ! Un voisin cherche peut-être ce trajet.';
+const WK_SHARE=k=>'🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… '+(k==='needs'||k==='srch'?'Quelqu\'un fait peut-être l\'un de ces trajets.':'Quelqu\'un autour de vous cherche peut-être l\'un de ces trajets.');
 function wkDays(ds){ const DN=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'], o=[1,2,3,4,5,6,0], w=[...new Set(ds.map(d=>d.getDay()))].sort((a,b)=>o.indexOf(a)-o.indexOf(b));
   if(w.length===7) return 'tous les jours'; if(ds.length===1) return dateTxt(ds[0]);
   const idx=w.map(x=>o.indexOf(x)); if(w.length>=3&&idx.every((x,i)=>!i||x===idx[i-1]+1)) return `du ${DN[w[0]]} au ${DN[w[w.length-1]]}`; return w.map(x=>DN[x]).join(', '); }
@@ -1752,14 +1755,14 @@ function fbDrawList(k,rows,city,nS){ const S=1080, cv=document.createElement('ca
   const sub={trips:'Réservez votre place dans l\'appli :',reg:'Les mêmes trajets, plusieurs jours par semaine :',needs:'Vous faites l\'un de ces trajets ?',srch:`${nS} recherches de trajets cette semaine. Vous les faites ?`}[k];
   c.textBaseline='alphabetic'; c.fillStyle='#fff'; [[L1,228],[L2,306]].forEach(([t,y])=>{ let fs=70; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(t).width>S-144&&fs>40); c.fillText(t,72,y); });
   let ss=32; do{ c.font=`500 ${ss}px ${F}`; ss-=1; } while(c.measureText(sub).width>S-144&&ss>22); c.fillText(sub,72,362);
-  const R=rows.slice(0,k==='needs'||k==='srch'?5:6), top=392, bot=836, gap=14, h=Math.min(118,Math.floor((bot-top-gap*(R.length-1))/R.length));
+  const R=rows.slice(0,k==='needs'||k==='srch'?5:6), top=392, bot=786, gap=12, h=Math.min(118,Math.floor((bot-top-gap*(R.length-1))/R.length));
   R.forEach((r,i)=>{ const y=top+i*(h+gap); c.fillStyle='#fff'; fbRR(c,72,y,S-144,h,24); c.fill(); c.fillStyle='#0f4c45';
     let fs=Math.min(40,Math.round(h*0.38)); const route=`${r.de} ${r.ar?'⇄':'→'} ${r.vers}`; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(route).width>S-200&&fs>24); c.fillText(route,100,y+h*0.44);
     c.fillStyle='#0f766e'; let s2=Math.max(26,Math.min(30,Math.round(h*0.3))); do{ c.font=`600 ${s2}px ${F}`; s2-=1; } while(c.measureText(r.sub).width>S-200&&s2>18); c.fillText(r.sub,100,y+h*0.83); });
   fbShareLine(c,F,S);
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
   return cv; }
-function wkText(k,R,city){ const C=city&&city!=='Toutes', at=C?` autour de ${city}`:'', end=`\n\n${WK_SHARE}\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`, one=R.length===1;
+function wkText(k,R,city){ const C=city&&city!=='Toutes', at=C?` autour de ${city}`:'', end=`\n\n${WK_SHARE(k)}\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`, one=R.length===1;
   if(k==='trips') return `Bonjour à tous 👋\n\n🚗 ${one?'Une place libre':'Des places libres'}${at||' près de chez vous'} cette semaine !\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nDes voisins partent déjà : réservez directement dans l'appli et partagez les frais. Inscription gratuite.`+end;
   if(k==='reg') return `Bonjour à tous 👋\n\n🔁 ${one?'Un trajet régulier':'Des trajets réguliers'}${at} cette semaine : idéal pour aller au travail, en cours ou à la gare !\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nRéservez une fois ou toute la semaine, directement dans l'appli. Inscription gratuite.`+end;
   if(k==='needs') return `Bonjour à tous 👋\n\n🙏 ${one?(R[0].n>1?'Ils ont':'Un voisin a'):'Ils ont'} besoin de vous${at} !\n${one?'':'Ces voisins cherchent quelqu\'un pour les emmener cette semaine :\n'}\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n')}\n\n🚗 Vous faites déjà l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.`+end;

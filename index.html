@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-08e'; let _vChk=0;
+const APP_V='2026-12-08f'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1721,9 +1721,9 @@ const WK={k:'trips',city:'Toutes'};
 const wkIn=(r,c)=>c==='Toutes'||[r.de,r.vers].some(v=>(v||'').toLowerCase().includes(c.toLowerCase()));
 const WK_SHARE=k=>'🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… '+(k==='needs'||k==='srch'?'Quelqu\'un fait peut-être l\'un de ces trajets.':'Quelqu\'un autour de vous cherche peut-être l\'un de ces trajets.');
 function wkDays(ds){ const DN=['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'], o=[1,2,3,4,5,6,0], w=[...new Set(ds.map(d=>d.getDay()))].sort((a,b)=>o.indexOf(a)-o.indexOf(b));
-  if(w.length===7) return 'tous les jours'; if(ds.length===1) return dateTxt(ds[0]);
+  if(w.length===7) return 'tous les jours'; if(ds.length===1) return dateTxt(ds[0]); if(w.length===6) return 'tous les jours sauf '+DN[[0,1,2,3,4,5,6].find(x=>!w.includes(x))];
   const idx=w.map(x=>o.indexOf(x)); if(w.length>=3&&idx.every((x,i)=>!i||x===idx[i-1]+1)) return `du ${DN[w[0]]} au ${DN[w[w.length-1]]}`; return w.map(x=>DN[x]).join(', '); }
-const wkH=h=>h.replace(':','h').replace(/^0(?=\d)/,'');
+const wkH=h=>h.replace(':','h').replace(/^0(?=\d)/,'').replace(/h00$/,'h');
 async function wkData(){ const [UT,{data}]=await Promise.all([upTrips(),sb.rpc('admin_demand')]); const st=new Date(); st.setHours(0,0,0,0); st.setDate(st.getDate()+1); const start=+st, end=start+7*864e5;
   const W=UT.filter(t=>{ const x=+new Date(t.depart_at); return x>=start&&x<end&&t.seats-t.booked>0&&new Date(t.depart_at).getHours()>=5; });
   const g={}; W.forEach(t=>{ const d=new Date(t.depart_at), k=[t.from_place,t.to_place,hm(d),t.price].join('|');

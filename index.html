@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-09a'; let _vChk=0;
+const APP_V='2026-12-09b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -418,6 +418,33 @@ function admBubble(){ sheet(`<h2>💬 Créer une bulle</h2><div class="hint">Vis
 async function admBubbleSend(b){ const t=$('#bbt').value.trim(); if(!t) return toast('Indique un titre'); b.disabled=true;
   const {error}=await sb.rpc('admin_feed_add',{p_title:t,p_body:$('#bbb').value.trim(),p_link:$('#bbl').value}); b.disabled=false;
   if(error) return toast(errMsg(error)); closeSheet(); toast('Bulle publiée ✅ (visible 6 h)'); }
+// ===== Envois groupés (tchat ou e-mail) =====
+const BC_AUD=[['all','Tous les membres'],['drivers','🚗 Conducteurs (véhicule renseigné)'],['passengers','🔎 Passagers (alerte ou réservation)'],['new','🆕 Nouveaux (7 j)'],['unverified','⏳ Non vérifiés'],['verified','✓ Vérifiés'],['nopush','🔕 Sans notifications'],['iosno','📱 iPhone non installés'],['custom','☑️ Membres cochés']];
+function bcUsers(aud,kind){ return (openAdmin._data||[]).filter(u=>!u.blocked&&u.uid!==user.id&&(kind!=='mail'||u.email)).filter(u=>
+  aud==='all'||(aud==='drivers'&&(u.car_model||'').trim())||(aud==='passengers'&&(u.nb_alerts>0||u.nb_bookings>0))||(aud==='new'&&Date.now()-new Date(u.joined)<7*864e5)
+  ||(aud==='unverified'&&!u.verified)||(aud==='verified'&&u.verified)||(aud==='nopush'&&PUSH_OK&&!PUSH.has(u.uid))||(aud==='iosno'&&APPI[u.uid]?.ios&&!APPI[u.uid]?.i)||(aud==='custom'&&u.email&&mailSel.has(u.email))); }
+function bcastForm(kind){ const M=kind==='mail';
+  sheet(`<h2>${M?'✉️ E-mail groupé':'💬 Message groupé (tchat)'}</h2><div class="hint">${M?'Envoyé par contact@covoit-andelys.fr, un e-mail par personne.':'Arrive dans la conversation de chacun avec l\'équipe : notification, ou e-mail s\'il les a coupées. Il peut te répondre.'}</div>
+    <label>Pour qui</label><select id="bca" onchange="bcCount('${kind}')">${BC_AUD.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select><div id="bcn" class="hint"></div>
+    ${M?'<label>Objet</label><input id="bcs" maxlength="90" placeholder="Ex : Une nouveauté sur Covoit\' Andelys">':''}
+    <label>Partir d'une réponse rapide (facultatif)</label><select id="bcq" onchange="bcQuick()"><option value="">—</option>${QR.map((q,i)=>`<option value="${i}">${q[0]}</option>`).join('')}</select>
+    <label>Message</label><textarea id="bcm" class="chatbox" rows="5" maxlength="1000" placeholder="Bonjour {prénom} 👋"></textarea>
+    <div class="hint">✨ <b>{prénom}</b> est remplacé par le prénom de chacun. Un lien covoit-andelys.fr devient un bouton.</div>
+    <button class="btn" id="bcgo" onclick="bcSend('${kind}',this)">${M?'✉️ Envoyer':'💬 Envoyer'}</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`); if(mailSel.size) $('#bca').value='custom'; bcCount(kind); }
+function bcCount(kind){ const L=bcUsers($('#bca').value,kind), el=$('#bcn'); if(el) el.innerHTML=`<b style="font-size:16px;color:${L.length?'var(--g)':'#b91c1c'}">${L.length} destinataire${L.length>1?'s':''}</b>${L.length?' : '+L.slice(0,12).map(u=>esc(u.first_name||'?')).join(', ')+(L.length>12?'…':''):''}${$('#bca').value==='custom'&&!L.length?' · coche-les dans « 👥 Choisir les membres » en bas de l\'onglet':''}`; const b=$('#bcgo'); if(b){ delete b.dataset.ok; b.textContent=kind==='mail'?'✉️ Envoyer':'💬 Envoyer'; } }
+function bcQuick(){ const i=$('#bcq').value; if(i==='') return; $('#bcm').value=QR[+i][1]('{prénom}')+'\n\nL\'équipe Covoit\' Andelys'; growBox($('#bcm')); }
+async function bcSend(kind,btn){ const body=$('#bcm').value.trim(), aud=$('#bca').value, L=bcUsers(aud,kind), M=kind==='mail';
+  if(!body) return toast('Écris ton message'); if(!L.length) return toast('Aucun destinataire'); if(M&&!$('#bcs').value.trim()) return toast('Indique un objet');
+  if(!btn.dataset.ok){ btn.dataset.ok=1; btn.textContent=`Confirmer l'envoi à ${L.length} membre${L.length>1?'s':''} ?`; return; }
+  btn.disabled=true; let ok=0;
+  for(const u of L){ const t=body.replace(/\{pr[ée]nom\}/gi,((u.first_name||'').trim().split(' ')[0])||'').replace(/Bonjour\s+👋/,'Bonjour 👋');
+    btn.textContent=`Envoi… ${ok+1}/${L.length}`;
+    const {error}=M?await sb.rpc('admin_send_mail',{p_user:u.uid,p_subject:$('#bcs').value.trim(),p_body:t}):await sb.rpc('admin_team_send',{p_user:u.uid,p_body:t});
+    if(error){ toast(errMsg(error)); break; } ok++; }
+  sb.rpc('admin_bcast_add',{p_kind:kind,p_audience:(BC_AUD.find(x=>x[0]===aud)||[,aud])[1],p_n:ok,p_preview:body}).then(()=>loadBcLog(),()=>{});
+  closeSheet(); toast(`${M?'E-mail':'Message'} envoyé à ${ok} membre${ok>1?'s':''} ✅`); if(aud==='custom') mailSel.clear(); if(!M) loadTeamAdmin?.(); }
+async function loadBcLog(){ const el=$('#bclog'); if(!el) return; const {data,error}=await sb.rpc('admin_bcast_list'); if(error){ el.innerHTML='<div class="hint">Historique disponible après la mise à jour SQL.</div>'; return; }
+  el.innerHTML=(data||[]).map(r=>`<div class="meta" style="display:block"><b>${r.kind==='mail'?'✉️ E-mail':'💬 Tchat'}</b> · ${new Date(r.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(r.audience||'')} · <b>${r.n}</b> destinataire${r.n>1?'s':''}<br><small style="color:var(--m)">${esc(r.preview||'')}</small></div>`).join('')||'<div class="hint">Aucun envoi groupé pour l\'instant.</div>'; }
 function qrToggle(){ const el=$('#qrl'); if(!el) return; if(el.style.display!=='none'){ el.style.display='none'; return; }
   el.innerHTML=QR.map((q,i)=>`<button class="btn sec small" style="width:100%;text-align:left;margin:4px 0" onclick="qrUse(${i})">${q[0]}</button>`).join(''); el.style.display='block'; }
 function qrUse(i){ const nm=window._qrName||''; const t=$('#atx'); if(!t) return;
@@ -1558,7 +1585,11 @@ async function openAdmin(refresh){
      <section data-t="rep"><h3>🚩 Signalements</h3><div id="rqueue"><div class="hint">Chargement…</div></div></section>
      <section data-t="part"><h3>📩 Demandes reçues</h3><div id="apreq"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📍 Partenaires et points de rendez-vous</h3><div id="amp"><div class="hint">Chargement…</div></div></section>
      <section data-t="grp"><h3>📣 Groupes Facebook</h3><div id="agrp"><div class="hint">Chargement…</div></div></section>
-     <section data-t="com"><div class="note" style="margin-bottom:12px"><b>💬 Bulle</b> · un petit message qui s'affiche en bas de l'écran, pendant 6 h, chez ceux qui ouvrent l'appli.<button class="btn small" style="margin-top:8px;width:auto" onclick="admBubble()">💬 Créer une bulle</button></div><h3>📢 Annonces dans l’appli</h3><div id="aann"><div class="hint">Chargement…</div></div><details style="margin-top:16px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">✉️ Envoyer un e-mail groupé</summary><div id="amail"><div class="hint">Chargement…</div></div></details></section>
+     <section data-t="com"><h3>📢 Communication</h3><div class="hint" style="margin-top:-4px"><b>En cours</b></div><div id="aann"><div class="hint">Chargement…</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0"><button class="btn" style="margin:0" onclick="annForm()">📢 Nouvelle annonce</button><button class="btn" style="margin:0" onclick="admBubble()">💬 Nouvelle bulle</button><button class="btn sec" style="margin:0" onclick="bcastForm('tchat')">💬 Message groupé (tchat)</button><button class="btn sec" style="margin:0" onclick="bcastForm('mail')">✉️ E-mail groupé</button></div>
+      <div class="hint">📢 <b>Annonce</b> : bandeau en haut de l'appli · 💬 <b>Bulle</b> : petit message en bas, 6 h · 💬 <b>Tchat</b> : dans la conversation de chacun (notification ou e-mail, il peut te répondre) · ✉️ <b>E-mail</b> : par contact@covoit-andelys.fr</div>
+      <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">🕘 Derniers envois groupés</summary><div id="bclog"><div class="hint">Chargement…</div></div></details>
+      <div id="amail"></div></section>
     </div>`;
   admTab(openAdmin._tab||'home');
   const {data:_all,error}=await sb.rpc('admin_list_users'); const data=(_all||[]).filter(u=>u.uid!==user.id); if(error){ $('#alist').innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }
@@ -1904,10 +1935,7 @@ function mailGroup(){ const d=openAdmin._data||[], g=$('#mg')?.value||'custom';
   if(g==='custom') return d.filter(u=>u.email&&mailSel.has(u.email));
   return d.filter(u=>u.email && (g==='all' || (g==='unverified'&&!u.verified) || (g==='unverified_drivers'&&!u.verified&&u.car_model) || (g==='verified'&&u.verified))); }
 function drawMail(){ const el=$('#amail'); if(!el) return;
-  el.innerHTML=`<label>Destinataires</label><select id="mg" onchange="drawMail2()"><option value="custom">☑️ Membres cochés dans la liste ci-dessous</option><option value="unverified_drivers">Conducteurs non vérifiés (véhicule renseigné)</option><option value="unverified">Tous les membres non vérifiés</option><option value="verified">Membres vérifiés</option><option value="all">Tous les membres</option></select>
-    <label>Modèle de message</label><select id="mt" onchange="drawMail2()"><option value="badge">Demander le badge ✓ Vérifié</option><option value="trajet">Inviter à publier un trajet</option><option value="libre">Message libre</option></select>
-    <div id="amail2"></div>
-    <details id="cdet" style="margin-top:16px"><summary id="csum" style="cursor:pointer;font-weight:800;font-size:17px;padding:8px 0">👥 Choisir les membres</summary><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; drawMail2(); drawComList(); }
+  el.innerHTML=`<details id="cdet" style="margin-top:6px"><summary id="csum" style="cursor:pointer;font-weight:700;padding:6px 0">👥 Choisir les membres</summary><div class="hint">Pour le public « ☑️ Membres cochés » des envois groupés.</div><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; comSum(); drawComList(); loadBcLog(); }
 let SEEN={}, PUSH=new Set(), PUSH_OK=false, UNCONF=new Set(); const SEEN_START=new Date('2026-12-02T12:00:00');
 const seenAt=uid=>SEEN[uid]?new Date(SEEN[uid]):null, isOnline=uid=>{ const d=seenAt(uid); return !!d&&Date.now()-d<5*6e4; }, seenDays=uid=>{ const d=seenAt(uid); return d?(Date.now()-d)/864e5:null; };
 const SEEN_FIL=[['unc','⏳ Non confirmés',u=>UNCONF.has(u.uid)],['on','🟢 En ligne',u=>isOnline(u.uid)],['nopush','🔕 Sans notifications',u=>PUSH_OK&&!PUSH.has(u.uid)],['iosno','📱 iPhone non installé',u=>!!(APPI[u.uid]&&APPI[u.uid].ios&&!APPI[u.uid].i)],['inst','📲 Appli installée',u=>!!(APPI[u.uid]&&APPI[u.uid].i)],['act','✅ Actifs (7 j)',u=>seenDays(u.uid)!==null&&seenDays(u.uid)<7],['inact','💤 Inactifs (30 j)',u=>seenDays(u.uid)!==null?seenDays(u.uid)>=30:Date.now()-SEEN_START>=30*864e5]];
@@ -2191,7 +2219,7 @@ async function openFeedTrip(id){ if(mode!=='passenger' && typeof setMode==='func
 
 /* ======== Annonces (messages éphémères) ======== */
 let ANNC=[];
-const ANN_AUD={all:'Tout le monde',drivers:'Conducteurs',passengers:'Passagers',new:'Nouveaux inscrits (7 j)',unverified:'Non vérifiés'};
+const ANN_AUD={all:'Tout le monde',drivers:'Conducteurs',passengers:'Passagers',new:'Nouveaux inscrits (7 j)',unverified:'Non vérifiés',nopush:'🔕 Sans notifications',iosno:'📱 iPhone non installés'};
 function annSeen(){ try{ return JSON.parse(localStorage.getItem('covoit_ann')||'[]'); }catch(e){ return []; } }
 async function checkCert(){ try{ if(!user||!me) return;
   if(me.verified_until && daysTo(me.verified_until)<=30){ let last=0; try{ last=+localStorage.getItem('covoit_badge_nag')||0; }catch(e){}
@@ -2272,7 +2300,7 @@ async function sendPartner(btn){ const v=id=>($('#'+id)?.value||'').trim(), c=id
 function showAnnc(){ const el=$('#annc'); if(!el) return; const strip=tab==='search'?'<div id="pstrip">'+pstripHtml()+'</div>':'';
   if(!user){ el.innerHTML=((tab==='search'&&!hookClosed)?visitorHook():'')+strip; partnerStrip(); if(!PSTATS&&tab==='search'&&!hookClosed) loadPubStats().then(d=>{ if(d&&!user&&tab==='search'&&!hookClosed) el.innerHTML=visitorHook()+strip; partnerStrip(); }); return; }
   const seen=annSeen(), fresh=me?.created_at && Date.now()-new Date(me.created_at)<7*864e5;
-  const ok=a=> a.audience==='all' || (((a.audience==='drivers'&&mode==='driver')||(a.audience==='passengers'&&mode==='passenger')||(a.audience==='new'&&fresh)||(a.audience==='unverified'&&me&&!me.verified)));
+  const ok=a=> a.audience==='all' || (((a.audience==='drivers'&&mode==='driver')||(a.audience==='passengers'&&mode==='passenger')||(a.audience==='new'&&fresh)||(a.audience==='unverified'&&me&&!me.verified)||(a.audience==='nopush'&&!pushOK())||(a.audience==='iosno'&&isIOS()&&!isStandalone())));
   const nOn=()=>{ try{ return ('Notification' in window)&&Notification.permission==='granted'&&!localStorage.getItem('covoit_push_off'); }catch(e){ return false; } };
   const L=ANNC.filter(a=>ok(a)&&!seen.includes(a.id)&&!(/[?&]go=notifs/.test(a.body||'')&&nOn()));
   el.innerHTML=(L.length?`<div class="acar" id="acar">${L.map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}<div class="abody">${linkify(a.body||'')}</div>${(a.body||'').length>140||(a.body||'').split('\n').length>3?`<span class="link" style="font-weight:700;cursor:pointer" onclick="this.parentNode.classList.toggle('full');this.textContent=this.parentNode.classList.contains('full')?'Réduire':'Lire la suite'">Lire la suite</span>`:''}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join('')}</div>${L.length>1?`<div class="adots" id="adots">${L.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}`:'')+strip; partnerStrip(); anncCar(); }
@@ -2552,21 +2580,21 @@ async function toggleMeet(id,on){ const {error}=await sb.rpc('admin_set_meetpoin
 async function delMeet(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_delete_meetpoint',{p_id:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Lieu supprimé'); await loadPartAdmin(); loadMeetPoints(); }
 async function loadAdminAnnc(){ const el=$('#aann'); if(!el) return; const {data,error}=await sb.rpc('admin_list_announcements');
   if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }
-  window._ANNL=data||[]; const E=window._annEdit?window._ANNL.find(a=>a.id===window._annEdit):null; if(window._annEdit&&!E) window._annEdit=null;
-  el.innerHTML=`${E?'<div class="note">✏️ <b>Modification de l\'annonce</b></div>':''}<label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi" value="${E?esc(E.title||''):''}">
-    <label>Message</label><textarea id="anb" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !">${E?esc(E.body):''}</textarea><div class="hint">💡 Les liens deviennent des boutons. Avec le lien https://covoit-andelys.fr/?go=notifs, l'annonce est masquée chez ceux qui ont déjà activé les notifications.</div>
-    <div class="row"><div><label>Pour qui</label><select id="ana">${Object.entries(ANN_AUD).map(([k,v])=>`<option value="${k}" ${E&&E.audience===k?'selected':''}>${v}</option>`).join('')}</select></div>
-    <div><label>Pendant</label><select id="and">${E?'<option value="0" selected>Garder la date actuelle</option>':''}<option value="1">1 jour</option><option value="3" ${E?'':'selected'}>3 jours</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="3650">Toujours</option></select></div></div>
-    ${E?`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anr" style="width:22px;height:22px"> 🔁 La remontrer à ceux qui l'avaient fermée</label>
-    <button class="btn small" onclick="postAnnc(this)">💾 Enregistrer les modifications</button> <button class="btn small sec" onclick="window._annEdit=null;loadAdminAnnc()">Annuler</button>`
-    :`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anp" style="width:22px;height:22px"> 🔔 Envoyer aussi une notification</label>
-    <button class="btn small" onclick="postAnnc(this)">📢 Publier l'annonce</button>`}
-    <div class="hint" style="margin-top:10px"><b>En cours</b></div>`+((data||[]).map(a=>`<div class="meta"><span>${a.title?`<b>${esc(a.title)}</b><br>`:''}${esc(a.body)}<br><small style="color:var(--m)">${ANN_AUD[a.audience]||a.audience} · ${new Date(a.ends_at).getFullYear()>new Date().getFullYear()+5?'permanente':'jusqu\'au '+new Date(a.ends_at).toLocaleDateString('fr-FR')}</small></span><span style="flex:none;display:flex;flex-direction:column;gap:6px"><button class="btn small sec" onclick="window._annEdit=${a.id};loadAdminAnnc();$('#aann').scrollIntoView({behavior:'smooth'})">✏️ Modifier</button><button class="btn small sec" onclick="endAnnc(${a.id},this)">Arrêter</button></span></div>`).join('')||'<div class="hint">Aucune annonce en cours.</div>'); }
+  window._ANNL=data||[];
+  el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>📢 ${a.title?`<b>${esc(a.title)}</b><br>`:''}${esc(a.body)}<br><small style="color:var(--m)">${ANN_AUD[a.audience]||a.audience} · ${new Date(a.ends_at).getFullYear()>new Date().getFullYear()+5?'permanente':'jusqu\'au '+new Date(a.ends_at).toLocaleDateString('fr-FR')}</small></span><span style="flex:none;display:flex;flex-direction:column;gap:6px"><button class="btn small sec" onclick="annForm(${a.id})">✏️ Modifier</button><button class="btn small sec" onclick="endAnnc(${a.id},this)">Arrêter</button></span></div>`).join('')||'<div class="hint">Aucune annonce en cours.</div>'; }
+function annForm(id){ const E=id?(window._ANNL||[]).find(a=>a.id===id):null; window._annEdit=E?id:null;
+  sheet(`<h2>${E?'✏️ Modifier l\'annonce':'📢 Nouvelle annonce'}</h2><label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi" value="${E?esc(E.title||''):''}">
+    <label>Message</label><textarea id="anb" class="chatbox" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !">${E?esc(E.body):''}</textarea><div class="hint">💡 Un lien covoit-andelys.fr devient un bouton.</div>
+    <label>Pour qui</label><select id="ana">${Object.entries(ANN_AUD).map(([k,v])=>`<option value="${k}" ${E&&E.audience===k?'selected':''}>${v}</option>`).join('')}</select>
+    <label>Pendant</label><select id="and">${E?'<option value="0" selected>Garder la date actuelle</option>':''}<option value="1">1 jour</option><option value="3" ${E?'':'selected'}>3 jours</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="3650">Toujours</option></select>
+    ${E?`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anr" style="width:22px;height:22px"> 🔁 La remontrer à ceux qui l'avaient fermée</label><button class="btn" onclick="postAnnc(this)">💾 Enregistrer</button>`
+    :`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anp" style="width:22px;height:22px"> 🔔 Envoyer aussi une notification</label><button class="btn" onclick="postAnnc(this)">📢 Publier l'annonce</button>`}
+    <button class="btn sec" onclick="window._annEdit=null;closeSheet()">Annuler</button>`); setTimeout(()=>growBox($('#anb')),50); }
 async function postAnnc(btn){ const body=$('#anb').value.trim(); if(!body) return toast('Écris le message'); btn.disabled=true;
   if(window._annEdit){ const {error}=await sb.rpc('admin_update_announcement',{p_id:window._annEdit,p_title:$('#ant').value.trim(),p_body:body,p_audience:$('#ana').value,p_days:+$('#and').value,p_reshow:!!$('#anr')?.checked});
-    if(error){ btn.disabled=false; return toast(errMsg(error)); } window._annEdit=null; toast('Annonce modifiée ✅'); loadAdminAnnc(); loadAnnc(); return; }
+    if(error){ btn.disabled=false; return toast(errMsg(error)); } window._annEdit=null; closeSheet(); toast('Annonce modifiée ✅'); loadAdminAnnc(); loadAnnc(); return; }
   const {error}=await sb.rpc('admin_post_announcement',{p_title:$('#ant').value.trim(),p_body:body,p_audience:$('#ana').value,p_days:+$('#and').value,p_push:$('#anp').checked});
-  if(error){ btn.disabled=false; return toast(errMsg(error)); } toast('Annonce publiée 📢'); loadAdminAnnc(); loadAnnc(); }
+  if(error){ btn.disabled=false; return toast(errMsg(error)); } closeSheet(); toast('Annonce publiée 📢'); loadAdminAnnc(); loadAnnc(); }
 async function endAnnc(id,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_end_announcement',{aid:id}); if(error){ btn.disabled=false; return toast(errMsg(error)); } toast('Annonce arrêtée'); loadAdminAnnc(); loadAnnc(); }
 
 

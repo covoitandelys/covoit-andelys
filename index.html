@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-09b'; let _vChk=0;
+const APP_V='2026-12-09c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -411,38 +411,67 @@ const QR=[
  ['🙏 Merci et partage',n=>`Merci ${n} 🙏\n\nSi l'appli te plaît, parle-en autour de toi : plus on est nombreux, plus il y a de trajets pour tout le monde.\nhttps://covoit-andelys.fr/?go=inviter`]];
 async function qrCar(u,n){ openAdmThread(u,n,''); setTimeout(()=>qrUse(2),80); }
 function admBubble(){ sheet(`<h2>💬 Créer une bulle</h2><div class="hint">Visible 6 h par ceux qui ouvrent l'appli. 1 ou 2 par semaine maximum.</div>
-  <label>Titre (court)</label><input id="bbt" maxlength="90" placeholder="Ex : 🤝 Nouveau partenaire : La Maison L">
-  <label>Petite phrase (facultatif)</label><input id="bbb" maxlength="140" placeholder="Ex : Point de rendez-vous rue Grande">
+  <label>Titre (court)</label><input id="bbt" maxlength="90" placeholder="Ex : 🤝 Nouveau partenaire : La Maison L" oninput="bbPrev()">
+  <label>Petite phrase (facultatif)</label><input id="bbb" maxlength="140" placeholder="Ex : Point de rendez-vous rue Grande" oninput="bbPrev()">
   <label>En touchant la bulle, ouvrir…</label><select id="bbl"><option value="">Rien</option><option value="chercher">🔎 Rechercher un trajet</option><option value="proposer">🚗 Proposer un trajet</option><option value="alerte">🔔 Créer une alerte</option><option value="badge">🪪 Le badge Vérifié</option><option value="inviter">🙌 Inviter un ami</option><option value="notifs">🔔 Activer les notifications</option></select>
-  <button class="btn" onclick="admBubbleSend(this)">📣 Publier la bulle</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`); }
+  <div class="hint" style="margin-top:10px"><b>👀 Aperçu</b></div><div id="bbpv"></div>
+  <button class="btn" onclick="admBubbleSend(this)">📣 Publier la bulle</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`); bbPrev(); }
+function bbPrev(){ const el=$('#bbpv'); if(!el) return; const t=$('#bbt').value.trim(), b=$('#bbb').value.trim();
+  el.innerHTML=t?`<div style="background:#0f172a;color:#fff;border-radius:16px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.4;position:relative"><b>${esc(t)}</b>${b?`<small style="display:block;opacity:.85">${esc(b)}</small>`:''}<span style="position:absolute;right:12px;top:10px;opacity:.7">✕</span></div>`:'<div class="hint">Écris un titre pour voir l\'aperçu.</div>'; }
 async function admBubbleSend(b){ const t=$('#bbt').value.trim(); if(!t) return toast('Indique un titre'); b.disabled=true;
   const {error}=await sb.rpc('admin_feed_add',{p_title:t,p_body:$('#bbb').value.trim(),p_link:$('#bbl').value}); b.disabled=false;
   if(error) return toast(errMsg(error)); closeSheet(); toast('Bulle publiée ✅ (visible 6 h)'); }
 // ===== Envois groupés (tchat ou e-mail) =====
-const BC_AUD=[['all','Tous les membres'],['drivers','🚗 Conducteurs (véhicule renseigné)'],['passengers','🔎 Passagers (alerte ou réservation)'],['new','🆕 Nouveaux (7 j)'],['unverified','⏳ Non vérifiés'],['verified','✓ Vérifiés'],['nopush','🔕 Sans notifications'],['iosno','📱 iPhone non installés'],['custom','☑️ Membres cochés']];
-function bcUsers(aud,kind){ return (openAdmin._data||[]).filter(u=>!u.blocked&&u.uid!==user.id&&(kind!=='mail'||u.email)).filter(u=>
-  aud==='all'||(aud==='drivers'&&(u.car_model||'').trim())||(aud==='passengers'&&(u.nb_alerts>0||u.nb_bookings>0))||(aud==='new'&&Date.now()-new Date(u.joined)<7*864e5)
+const BC_AUD=[['all','Tous les membres'],['city','📍 Par ville'],['drivers','🚗 Conducteurs (véhicule renseigné)'],['passengers','🔎 Passagers (alerte ou réservation)'],['new','🆕 Nouveaux (7 j)'],['unverified','⏳ Non vérifiés'],['verified','✓ Vérifiés'],['nopush','🔕 Sans notifications'],['iosno','📱 iPhone non installés'],['custom','☑️ Membres choisis']];
+const bcBase=kind=>(openAdmin._data||[]).filter(u=>!u.blocked&&u.uid!==user.id&&(kind!=='mail'||u.email));
+function bcUsers(aud,kind){ const city=$('#bcc')?.value||''; return bcBase(kind).filter(u=>
+  aud==='all'||(aud==='city'&&city&&(CITY[u.uid]||'')===city)||(aud==='drivers'&&(u.car_model||'').trim())||(aud==='passengers'&&(u.nb_alerts>0||u.nb_bookings>0))||(aud==='new'&&Date.now()-new Date(u.joined)<7*864e5)
   ||(aud==='unverified'&&!u.verified)||(aud==='verified'&&u.verified)||(aud==='nopush'&&PUSH_OK&&!PUSH.has(u.uid))||(aud==='iosno'&&APPI[u.uid]?.ios&&!APPI[u.uid]?.i)||(aud==='custom'&&u.email&&mailSel.has(u.email))); }
-function bcastForm(kind){ const M=kind==='mail';
+const fname=u=>((u?.first_name||'').trim().split(' ')[0])||'';
+function bcastForm(kind){ const M=kind==='mail', cities=[...new Set(Object.values(CITY||{}).filter(Boolean))].sort();
   sheet(`<h2>${M?'✉️ E-mail groupé':'💬 Message groupé (tchat)'}</h2><div class="hint">${M?'Envoyé par contact@covoit-andelys.fr, un e-mail par personne.':'Arrive dans la conversation de chacun avec l\'équipe : notification, ou e-mail s\'il les a coupées. Il peut te répondre.'}</div>
-    <label>Pour qui</label><select id="bca" onchange="bcCount('${kind}')">${BC_AUD.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select><div id="bcn" class="hint"></div>
-    ${M?'<label>Objet</label><input id="bcs" maxlength="90" placeholder="Ex : Une nouveauté sur Covoit\' Andelys">':''}
-    <label>Partir d'une réponse rapide (facultatif)</label><select id="bcq" onchange="bcQuick()"><option value="">—</option>${QR.map((q,i)=>`<option value="${i}">${q[0]}</option>`).join('')}</select>
-    <label>Message</label><textarea id="bcm" class="chatbox" rows="5" maxlength="1000" placeholder="Bonjour {prénom} 👋"></textarea>
+    <label>Pour qui</label><select id="bca" onchange="bcAud('${kind}')">${BC_AUD.map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select>
+    <div id="bccity" style="display:none"><select id="bcc" onchange="bcCount('${kind}')"><option value="">Choisis la ville…</option>${cities.map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
+    <div id="bccust" style="display:none"><div id="bcchips" style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0"></div><input id="bcsr" placeholder="🔎 Tape un prénom…" oninput="bcSearch('${kind}')"><div id="bcres"></div></div>
+    <div id="bcn" class="hint"></div>
+    ${M?`<label>Objet</label><input id="bcs" maxlength="90" placeholder="Ex : Une nouveauté sur Covoit' Andelys" oninput="bcPrev('${kind}')">`:''}
+    <label>Partir d'une réponse rapide (facultatif)</label><select id="bcq" onchange="bcQuick('${kind}')"><option value="">—</option>${QR.map((q,i)=>`<option value="${i}">${q[0]}</option>`).join('')}</select>
+    <label>Message</label><textarea id="bcm" class="chatbox" rows="4" maxlength="1000" placeholder="Bonjour {prénom} 👋" oninput="bcPrev('${kind}')"></textarea>
     <div class="hint">✨ <b>{prénom}</b> est remplacé par le prénom de chacun. Un lien covoit-andelys.fr devient un bouton.</div>
-    <button class="btn" id="bcgo" onclick="bcSend('${kind}',this)">${M?'✉️ Envoyer':'💬 Envoyer'}</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`); if(mailSel.size) $('#bca').value='custom'; bcCount(kind); }
-function bcCount(kind){ const L=bcUsers($('#bca').value,kind), el=$('#bcn'); if(el) el.innerHTML=`<b style="font-size:16px;color:${L.length?'var(--g)':'#b91c1c'}">${L.length} destinataire${L.length>1?'s':''}</b>${L.length?' : '+L.slice(0,12).map(u=>esc(u.first_name||'?')).join(', ')+(L.length>12?'…':''):''}${$('#bca').value==='custom'&&!L.length?' · coche-les dans « 👥 Choisir les membres » en bas de l\'onglet':''}`; const b=$('#bcgo'); if(b){ delete b.dataset.ok; b.textContent=kind==='mail'?'✉️ Envoyer':'💬 Envoyer'; } }
-function bcQuick(){ const i=$('#bcq').value; if(i==='') return; $('#bcm').value=QR[+i][1]('{prénom}')+'\n\nL\'équipe Covoit\' Andelys'; growBox($('#bcm')); }
+    <div class="hint" style="margin-top:12px"><b>👀 Aperçu</b> <span id="bcpvn"></span></div><div id="bcpv"></div>
+    <button class="btn sec" id="bctest" onclick="bcTest('${kind}',this)">🧪 M'envoyer un test</button>
+    <button class="btn" id="bcgo" onclick="bcSend('${kind}',this)">Envoyer</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`);
+  if(mailSel.size) $('#bca').value='custom'; bcAud(kind); }
+function bcAud(kind){ const a=$('#bca').value; $('#bccity').style.display=a==='city'?'':'none'; $('#bccust').style.display=a==='custom'?'':'none'; if(a==='custom') bcSearch(kind); bcCount(kind); }
+function bcSearch(kind){ const q=($('#bcsr')?.value||'').trim().toLowerCase(), D=bcBase(kind).filter(u=>u.email);
+  const L=(q?D.filter(u=>(u.first_name||'').toLowerCase().includes(q)||u.email.toLowerCase().includes(q)):D.filter(u=>!mailSel.has(u.email))).sort((a,b)=>(seenAt(b.uid)||0)-(seenAt(a.uid)||0)||(a.first_name||'').localeCompare(b.first_name||'')).slice(0,6);
+  const sub=u=>[CITY[u.uid]?'📍 '+esc(CITY[u.uid]):'',PUSH_OK&&!PUSH.has(u.uid)?'🔕':'',seenTxt(u.uid).replace(/<[^>]+>/g,'').replace('📱 appli ouverte','vu(e)')].filter(Boolean).join(' · ');
+  $('#bcres').innerHTML=(q?'':'<div class="hint" style="margin:4px 0">Les plus actifs :</div>')+(L.map(u=>`<label class="meta" style="cursor:pointer;padding:8px 0"><span style="display:flex;align-items:center;gap:8px"><input type="checkbox" style="width:22px;height:22px;flex:none" ${mailSel.has(u.email)?'checked':''} onchange="bcTog('${jsq(u.email)}',this.checked,'${kind}')"><span><b>${esc(u.first_name||u.email)}</b><br><small style="color:var(--m)">${sub(u)}</small></span></span></label>`).join('')||'<div class="hint">Aucun membre trouvé.</div>');
+  $('#bcchips').innerHTML=[...mailSel].map(e=>{ const u=D.find(x=>x.email===e); return u?`<span class="tag" style="margin:0;padding:5px 10px;font-size:13px;background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0">${esc(u.first_name||e)} <button onclick="bcTog('${jsq(e)}',false,'${kind}')" style="border:0;background:none;color:#065f46;font-weight:800;padding:0 0 0 4px;cursor:pointer">✕</button></span>`:''; }).join(''); }
+function bcTog(e,on,kind){ on?mailSel.add(e):mailSel.delete(e); bcSearch(kind); bcCount(kind); drawComList?.(); }
+function bcCount(kind){ const a=$('#bca').value, L=bcUsers(a,kind), el=$('#bcn');
+  if(el) el.innerHTML=`<b style="font-size:16px;color:${L.length?'var(--g)':'#b91c1c'}">${L.length} destinataire${L.length>1?'s':''}</b>${L.length&&a!=='custom'?' : '+L.slice(0,10).map(u=>esc(fname(u)||'?')).join(', ')+(L.length>10?'…':''):''}`;
+  const b=$('#bcgo'); if(b) b.textContent=L.length?`✅ Envoyer à ${L.length} membre${L.length>1?'s':''}`:'Envoyer'; bcPrev(kind); }
+function bcQuick(kind){ const i=$('#bcq').value; if(i==='') return; $('#bcm').value=QR[+i][1]('{prénom}')+'\n\nL\'équipe Covoit\' Andelys'; growBox($('#bcm')); bcPrev(kind); }
+const bcFill=(t,u)=>t.replace(/\{pr[ée]nom\}/gi,fname(u)).replace(/Bonjour\s+👋/,'Bonjour 👋').replace(/Merci\s+🙏/,'Merci 🙏');
+function bcPrev(kind){ const el=$('#bcpv'); if(!el) return; const L=bcUsers($('#bca').value,kind), u=L[0]||{first_name:'Coralie'}, t=bcFill($('#bcm').value||'',u);
+  $('#bcpvn').textContent=L[0]?`(pour ${fname(u)})`:'(exemple)';
+  if(!t.trim()){ el.innerHTML='<div class="hint">Écris ton message pour voir l\'aperçu.</div>'; return; }
+  el.innerHTML=kind==='mail'
+    ?`<div style="border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;font-size:14px"><div style="padding:8px 12px;background:#f8fafc;color:var(--m)">Objet : <b style="color:var(--t)">${esc($('#bcs')?.value||'(sans objet)')}</b><br><small>De : Covoit' Andelys &lt;contact@covoit-andelys.fr&gt;</small></div><div style="background:#0f766e;color:#fff;padding:10px 14px;font-weight:700">🚗 Covoit' Andelys</div><div style="padding:12px 14px;white-space:pre-line">${linkify(t)}</div></div>`
+    :`<div style="background:#f1f5f9;border-radius:12px;padding:10px;display:flex"><div class="msg" style="background:#fff;max-width:92%"><small style="color:var(--m);display:block;margin-bottom:2px">L'équipe Covoit' Andelys</small>${linkify(t)}</div></div>`; }
+async function bcTest(kind,btn){ const t=($('#bcm').value||'').trim(); if(!t) return toast('Écris ton message'); if(kind==='mail'&&!$('#bcs').value.trim()) return toast('Indique un objet'); btn.disabled=true;
+  const body=bcFill(t,me), {error}=kind==='mail'?await sb.rpc('admin_send_mail',{p_user:user.id,p_subject:'[TEST] '+$('#bcs').value.trim(),p_body:body}):await sb.rpc('admin_team_send',{p_user:user.id,p_body:body});
+  btn.disabled=false; if(error) return toast(errMsg(error)); toast(kind==='mail'?'Test envoyé sur ton e-mail ✅':'Test envoyé sur ton compte ✅'); btn.textContent='🧪 Renvoyer un test'; }
 async function bcSend(kind,btn){ const body=$('#bcm').value.trim(), aud=$('#bca').value, L=bcUsers(aud,kind), M=kind==='mail';
   if(!body) return toast('Écris ton message'); if(!L.length) return toast('Aucun destinataire'); if(M&&!$('#bcs').value.trim()) return toast('Indique un objet');
-  if(!btn.dataset.ok){ btn.dataset.ok=1; btn.textContent=`Confirmer l'envoi à ${L.length} membre${L.length>1?'s':''} ?`; return; }
   btn.disabled=true; let ok=0;
-  for(const u of L){ const t=body.replace(/\{pr[ée]nom\}/gi,((u.first_name||'').trim().split(' ')[0])||'').replace(/Bonjour\s+👋/,'Bonjour 👋');
-    btn.textContent=`Envoi… ${ok+1}/${L.length}`;
+  for(const u of L){ btn.textContent=`Envoi… ${ok+1}/${L.length}`; const t=bcFill(body,u);
     const {error}=M?await sb.rpc('admin_send_mail',{p_user:u.uid,p_subject:$('#bcs').value.trim(),p_body:t}):await sb.rpc('admin_team_send',{p_user:u.uid,p_body:t});
     if(error){ toast(errMsg(error)); break; } ok++; }
-  sb.rpc('admin_bcast_add',{p_kind:kind,p_audience:(BC_AUD.find(x=>x[0]===aud)||[,aud])[1],p_n:ok,p_preview:body}).then(()=>loadBcLog(),()=>{});
-  closeSheet(); toast(`${M?'E-mail':'Message'} envoyé à ${ok} membre${ok>1?'s':''} ✅`); if(aud==='custom') mailSel.clear(); if(!M) loadTeamAdmin?.(); }
+  const lab=aud==='city'?'📍 '+($('#bcc').value||''):(BC_AUD.find(x=>x[0]===aud)||[,aud])[1];
+  sb.rpc('admin_bcast_add',{p_kind:kind,p_audience:lab,p_n:ok,p_preview:body}).then(()=>loadBcLog(),()=>{});
+  closeSheet(); toast(`${M?'E-mail':'Message'} envoyé à ${ok} membre${ok>1?'s':''} ✅`); if(aud==='custom'){ mailSel.clear(); drawComList?.(); } if(!M) loadTeamAdmin?.(); }
 async function loadBcLog(){ const el=$('#bclog'); if(!el) return; const {data,error}=await sb.rpc('admin_bcast_list'); if(error){ el.innerHTML='<div class="hint">Historique disponible après la mise à jour SQL.</div>'; return; }
   el.innerHTML=(data||[]).map(r=>`<div class="meta" style="display:block"><b>${r.kind==='mail'?'✉️ E-mail':'💬 Tchat'}</b> · ${new Date(r.at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})} · ${esc(r.audience||'')} · <b>${r.n}</b> destinataire${r.n>1?'s':''}<br><small style="color:var(--m)">${esc(r.preview||'')}</small></div>`).join('')||'<div class="hint">Aucun envoi groupé pour l\'instant.</div>'; }
 function qrToggle(){ const el=$('#qrl'); if(!el) return; if(el.style.display!=='none'){ el.style.display='none'; return; }
@@ -2583,13 +2612,15 @@ async function loadAdminAnnc(){ const el=$('#aann'); if(!el) return; const {data
   window._ANNL=data||[];
   el.innerHTML=(data||[]).map(a=>`<div class="meta"><span>📢 ${a.title?`<b>${esc(a.title)}</b><br>`:''}${esc(a.body)}<br><small style="color:var(--m)">${ANN_AUD[a.audience]||a.audience} · ${new Date(a.ends_at).getFullYear()>new Date().getFullYear()+5?'permanente':'jusqu\'au '+new Date(a.ends_at).toLocaleDateString('fr-FR')}</small></span><span style="flex:none;display:flex;flex-direction:column;gap:6px"><button class="btn small sec" onclick="annForm(${a.id})">✏️ Modifier</button><button class="btn small sec" onclick="endAnnc(${a.id},this)">Arrêter</button></span></div>`).join('')||'<div class="hint">Aucune annonce en cours.</div>'; }
 function annForm(id){ const E=id?(window._ANNL||[]).find(a=>a.id===id):null; window._annEdit=E?id:null;
-  sheet(`<h2>${E?'✏️ Modifier l\'annonce':'📢 Nouvelle annonce'}</h2><label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi" value="${E?esc(E.title||''):''}">
-    <label>Message</label><textarea id="anb" class="chatbox" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !">${E?esc(E.body):''}</textarea><div class="hint">💡 Un lien covoit-andelys.fr devient un bouton.</div>
+  sheet(`<h2>${E?'✏️ Modifier l\'annonce':'📢 Nouvelle annonce'}</h2><label>Titre (facultatif)</label><input id="ant" maxlength="80" placeholder="Ex : Travaux sur la D313 vendredi" value="${E?esc(E.title||''):''}" oninput="annPrev()">
+    <label>Message</label><textarea id="anb" class="chatbox" rows="3" maxlength="500" placeholder="Ex : Pensez à publier vos trajets du week-end !" oninput="annPrev()">${E?esc(E.body):''}</textarea><div class="hint">💡 Un lien covoit-andelys.fr devient un bouton.</div>
+    <div class="hint" style="margin-top:10px"><b>👀 Aperçu</b></div><div id="anpv" style="background:#f1f5f9;border-radius:12px;padding:2px 0 10px"></div>
     <label>Pour qui</label><select id="ana">${Object.entries(ANN_AUD).map(([k,v])=>`<option value="${k}" ${E&&E.audience===k?'selected':''}>${v}</option>`).join('')}</select>
     <label>Pendant</label><select id="and">${E?'<option value="0" selected>Garder la date actuelle</option>':''}<option value="1">1 jour</option><option value="3" ${E?'':'selected'}>3 jours</option><option value="7">1 semaine</option><option value="30">1 mois</option><option value="3650">Toujours</option></select>
     ${E?`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anr" style="width:22px;height:22px"> 🔁 La remontrer à ceux qui l'avaient fermée</label><button class="btn" onclick="postAnnc(this)">💾 Enregistrer</button>`
     :`<label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px"><input type="checkbox" id="anp" style="width:22px;height:22px"> 🔔 Envoyer aussi une notification</label><button class="btn" onclick="postAnnc(this)">📢 Publier l'annonce</button>`}
-    <button class="btn sec" onclick="window._annEdit=null;closeSheet()">Annuler</button>`); setTimeout(()=>growBox($('#anb')),50); }
+    <button class="btn sec" onclick="window._annEdit=null;closeSheet()">Annuler</button>`); setTimeout(()=>{ growBox($('#anb')); annPrev(); },50); }
+function annPrev(){ const el=$('#anpv'); if(!el) return; const t=$('#ant').value.trim(), b=$('#anb').value.trim(); el.innerHTML=b||t?`<div class="annc">${t?`<b>${esc(t)}</b>`:''}<div class="abody">${linkify(b)}</div></div>`:'<div class="hint" style="padding:8px 12px 0">Écris ton message pour voir l\'aperçu.</div>'; }
 async function postAnnc(btn){ const body=$('#anb').value.trim(); if(!body) return toast('Écris le message'); btn.disabled=true;
   if(window._annEdit){ const {error}=await sb.rpc('admin_update_announcement',{p_id:window._annEdit,p_title:$('#ant').value.trim(),p_body:body,p_audience:$('#ana').value,p_days:+$('#and').value,p_reshow:!!$('#anr')?.checked});
     if(error){ btn.disabled=false; return toast(errMsg(error)); } window._annEdit=null; closeSheet(); toast('Annonce modifiée ✅'); loadAdminAnnc(); loadAnnc(); return; }

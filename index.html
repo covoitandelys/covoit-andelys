@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-08g'; let _vChk=0;
+const APP_V='2026-12-08h'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1450,13 +1450,20 @@ async function loadVerifCard(){
     <div class="hint">🔒 Stocké dans un espace privé, supprimé dès l'examen terminé.</div>
     <button class="btn" id="vsend" onclick="submitVerif(false,${esc(JSON.stringify(req.redo))})">Envoyer ${req.redo.length>1?'ces documents':'ce document'}</button>`;
   else body=`${stripeLine}${req?.status==='refused'?`<div class="note warn">❌ Demande refusée${req.reason?` : <b>${esc(req.reason)}</b>`:''}. Tu peux renvoyer tes documents.</div>`:''}
-    <div class="hint">Le badge <b>✓ Vérifié</b> rassure les passagers. Envoie une photo nette de ces 3 documents :</div>
+    <div class="hint">Le badge <b>✓ Vérifié</b> rassure les passagers.<span id="vcount"></span> Envoie une photo nette de ces 3 documents :</div>
     ${VDOCS.map(([k,l])=>`<label style="color:var(--t)">${l}</label><input type="file" id="vd-${k}" accept="image/*,application/pdf,.pdf,.heic,.heif">`).join('')}
     <div class="hint">📎 Photo ou PDF acceptés.</div>
     <div class="hint">🔒 Tes documents sont stockés dans un espace privé, visible uniquement par l'équipe Covoit' Andelys, et <b>supprimés dès l'examen terminé</b>.</div>
     <button class="btn" id="vsend" onclick="submitVerif()">Envoyer ma demande</button>`;
   box.innerHTML=body;
+  if($('#vcount')) sb.rpc('verified_count').then(({data:n})=>{ if(n>1&&$('#vcount')) $('#vcount').innerHTML=` <b>✓ ${n} membres</b> sont déjà vérifiés.`; },()=>{});
 }
+// Félicitations, une seule fois par badge accordé
+function badgeCongrats(){ try{ if(!me?.verified||!me.verified_at) return; const k='covoit_badge_ok_'+user.id, v=String(me.verified_at);
+  if(localStorage.getItem(k)===v) return; if(Date.now()-new Date(me.verified_at)>30*864e5){ localStorage.setItem(k,v); return; }
+  if(document.querySelector('#sh.on')||$('.sheet.on')) return setTimeout(badgeCongrats,8000);
+  localStorage.setItem(k,v);
+  sheet(`<div style="text-align:center;font-size:56px;margin-top:6px">🎉</div><h2 style="text-align:center">Ton badge ✓ Vérifié est activé !</h2><div class="note">Il apparaît maintenant sur ton profil et tes trajets : les autres membres te font plus facilement confiance.${me.verified_until?`<br>Valable jusqu'au <b>${fdate(me.verified_until)}</b> (fin de ton assurance).`:''}</div><button class="btn" onclick="closeSheet()">👍 Super</button>`); }catch(_){} }
 function resizeMax(file, max=1600){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{let w=img.width,h=img.height;const r=Math.min(1,max/Math.max(w,h));w=Math.round(w*r);h=Math.round(h*r);
   const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);c.toBlob(b=>b?res(b):rej(new Error('Image illisible')),'image/jpeg',0.85);URL.revokeObjectURL(img.src);};
   img.onerror=()=>rej(new Error('Image illisible'));img.src=URL.createObjectURL(file);});}
@@ -2164,8 +2171,9 @@ async function loadFeed(){
   FEEDQ.push(...fresh.slice(-3)); showFeed(); }
 function showFeed(){
   if(feedBusy || !FEEDQ.length || $('#tact')) return; ibarPause(); const f=FEEDQ.shift(), el=$('#feedb'); if(!el) return; feedBusy=true;
-  el.innerHTML=`<b>${esc(f.title)}</b>${f.body?`<small>${esc(f.body)}</small>`:''}${f.trip_id?'<small style="display:block;margin-top:2px;text-decoration:underline">Voir le trajet →</small>':''}<button aria-label="Fermer" onclick="event.stopPropagation();hideFeed()">✕</button>`;
-  el.onclick=()=>{ hideFeed(); if(f.trip_id) openFeedTrip(f.trip_id); };
+  const bdg=f.kind==='badge'&&user&&!me?.verified;
+  el.innerHTML=`<b>${esc(f.title)}</b>${bdg?'<small>Et toi ? <u>Obtenir le mien →</u></small>':f.body?`<small>${esc(f.body)}</small>`:''}${f.trip_id?'<small style="display:block;margin-top:2px;text-decoration:underline">Voir le trajet →</small>':''}<button aria-label="Fermer" onclick="event.stopPropagation();hideFeed()">✕</button>`;
+  el.onclick=()=>{ hideFeed(); if(bdg) return goTo('badge'); if(f.trip_id) openFeedTrip(f.trip_id); };
   requestAnimationFrame(()=>el.classList.add('on')); clearTimeout(feedTimer); feedTimer=setTimeout(hideFeed, 7000); }
 function hideFeed(){ const el=$('#feedb'); if(el) el.classList.remove('on'); clearTimeout(feedTimer); setTimeout(()=>{ feedBusy=false; showFeed(); bannerFree(); }, 600); }
 async function openFeedTrip(id){ if(mode!=='passenger' && typeof setMode==='function') setMode('passenger'); go('search');
@@ -2904,7 +2912,7 @@ async function openChat(bid, other){
 }
 
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
-(async()=>{ if(configured){ await loadMe(); sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ await loadMe(); setTimeout(newPwSheet,300); } if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){ await loadMe(); refreshNotif(); if(ev==='SIGNED_IN'){ setTimeout(checkCert, 3000); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(resumeNext, 1200); } } }); await handleReturn(); refreshNotif(); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(resumeNext, 1200); setInterval(()=>{ if(!document.hidden) refreshNotif(); },20000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshNotif(); }); } render(); maybeWelcome(); if(configured) setTimeout(openLinks, 600); if(configured){ loadFuel(); loadAnnc(); loadMeetPoints(); setTimeout(checkCert, 4000); setTimeout(loadFeed, 2500); setInterval(loadFeed, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadFeed(); }); } })();
+(async()=>{ if(configured){ await loadMe(); sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ await loadMe(); setTimeout(newPwSheet,300); } if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){ await loadMe(); refreshNotif(); if(ev==='SIGNED_IN'){ setTimeout(checkCert, 3000); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(resumeNext, 1200); } } }); await handleReturn(); refreshNotif(); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(badgeCongrats, 5000); setTimeout(resumeNext, 1200); setInterval(()=>{ if(!document.hidden) refreshNotif(); },20000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshNotif(); }); } render(); maybeWelcome(); if(configured) setTimeout(openLinks, 600); if(configured){ loadFuel(); loadAnnc(); loadMeetPoints(); setTimeout(checkCert, 4000); setTimeout(loadFeed, 2500); setInterval(loadFeed, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadFeed(); }); } })();
 </script>
 </body>
 </html>

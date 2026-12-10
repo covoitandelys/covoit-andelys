@@ -1640,6 +1640,7 @@ async function openAdmin(refresh){
   const FIL=[['all','Tous',u=>true],['city','📍 Par ville',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['pend','📄 Badge demandé',u=>u.verif_pending],['exp','⌛ À renouveler',u=>!!u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30)],
     ['car','🚗 Véhicule',u=>!!(u.car_model||'').trim()],['pub','📍 Ont publié',u=>u.nb_trips>0],['up','🗓️ Trajet à venir',u=>u.nb_upcoming>0],
     ['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['card','🪪 Identité vérifiée (carte)',u=>u.stripe_ready],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5],...SEEN_FIL,['tst','🌟 Testeurs',u=>!!tstat(u.uid)],['test','🧪 Comptes test',u=>isTest(u.uid)],['blk','🚫 Bloqués',u=>u.blocked]];
+  FIL.forEach(x=>{ if(x[0]!=='test'){ const f=x[2]; x[2]=u=>!isTest(u.uid)&&f(u); } }); // comptes test : seulement dans « 🧪 Comptes test »
   const FMAIN=['all','city','new','pend','unc'];
   const drawFil=()=>{ const fil=openAdmin._fil||'all', more=openAdmin._filMore||!FMAIN.includes(fil); const chip=([k,l,f])=>`<button class="chip ${k===fil?'on':''}" data-k="${k}">${l}${k==='city'?'':` <b>${(data||[]).filter(f).length}</b>`}</button>`;
     $('#afil').innerHTML=FMAIN.map(k=>chip(FIL.find(x=>x[0]===k))).join('')+`<button class="chip" data-more="1">${more?'Moins de filtres ▴':'Plus de filtres ▾'}</button>`+(more?FIL.filter(x=>!FMAIN.includes(x[0])&&(x[0]===fil||(data||[]).filter(x[2]).length)).map(chip).join(''):'');
@@ -1670,7 +1671,7 @@ async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,
 async function adminPay(id, action, btn){ btn.disabled=true; try{ const r=await callFn({action, booking_id:id}); toast(r.state==='paid'?'Paiement encaissé ✅':r.state==='released'?'Paiement libéré ✅':'Déjà traité'); loadAdminPay(); }catch(e){ btn.disabled=false; toast(e.message); } }
 let ATRIPS=[], ATPER='7';
 async function loadAdminTrips(){ const el=$('#atrips'); if(!el) return; const {data,error}=await sb.rpc('admin_trips');
-  if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } ATRIPS=data||[]; drawAdminTrips(); const w=$('#awk'); if(w) w.textContent=ATRIPS.filter(t=>new Date(t.depart_at||t.depart)<Date.now()+7*864e5).length; }
+  if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } ATRIPS=(data||[]).filter(t=>!isTest(t.duid)); drawAdminTrips(); const w=$('#awk'); if(w) w.textContent=ATRIPS.filter(t=>new Date(t.depart_at||t.depart)<Date.now()+7*864e5).length; }
 function drawAdminTrips(){ const el=$('#atrips'); if(!el) return; const d0=new Date(); d0.setHours(0,0,0,0);
   const D=openAdmin._dem||{at:[],av:[]}, dep=t=>new Date(t.depart_at||t.depart), HM=x=>hm(new Date(x));
   const lim={today:new Date(+d0+864e5), '7':new Date(+d0+8*864e5), all:new Date(+d0+61*864e5), warn:new Date(+d0+61*864e5)}[ATPER];
@@ -1978,7 +1979,7 @@ function contactTxt(uid,since){ const t=thr(uid); if(!t||!t.admin_at||(since&&ne
 function ntMsgFor(uid){ const U=(openAdmin._ntU||{})[uid]; if(!U) return ''; const p=(U.p||'').split(' ')[0], R=U.routes.map(r=>({...r,when:(r.when||'').replace(/ · /g,' ')})), MP=openAdmin._mp||[];
   const rt=r=>`${r.de} → ${r.vers}`, sameW=R.every(r=>r.when===R[0].when);
   const dem=R.length===1?`ta demande ${rt(R[0])}${R[0].when?' pour '+R[0].when:''}`:sameW?`tes demandes ${R.map(rt).join(' et ')}${R[0].when?' pour '+R[0].when:''}`:`tes demandes ${R.map(r=>rt(r)+(r.when?' ('+r.when+')':'')).join(' et ')}`;
-  const al=R.some(r=>r.al), drv=R.some(r=>MP.some(x=>x.k==='drv'&&x.de===r.de&&x.vers===r.vers)), day=R.some(r=>r.day), time=R.some(r=>r.time);
+  const al=R.some(r=>r.al), drv=R.some(r=>MP.some(x=>x.k==='drv'&&x.de===r.de&&x.vers===r.vers&&!isTest(x.uid))), day=R.some(r=>r.day), time=R.some(r=>r.time);
   const L=[`Salut ${p} 👋`,
     `J'ai vu ${dem}. Pas encore de conducteur pour l'instant, mais `+(al?`ton alerte est active : tu seras prévenu(e) dès qu'un trajet est publié.`:`crée une alerte : tu seras prévenu(e) dès qu'un trajet est publié 👉 https://covoit-andelys.fr/?go=alerte`)+(drv?` On a aussi prévenu les conducteurs qui font ${R.length>1?'l\'un de ces trajets':'ce trajet'}.`:'')];
   if(!day||!time) L.push(!day&&!time?`Quels jours et à quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`:!day?`Quels jours en as-tu besoin ? Ça m'aide à trouver un conducteur.`:`À quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`);
@@ -2005,7 +2006,7 @@ function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const
     if(x.uid){ const m=mem(g,x.uid,x.prenom,x.le); m.n++; if(new Date(x.le)>new Date(m.last)) m.last=x.le; if(new Date(x.le)<new Date(m.first)) m.first=x.le;
       if(x.jour){ addW(m,whenText(x.jour)); m.day=1; } if(!m.D) m.D={de:x.de,vers:x.vers,j:x.jour||'',js:[],h:'',c:'tous',n:1}; }
     else { g.v++; } });
-  const MP=openAdmin._mp||[], drv=g=>{ const L=[],seen=new Set(); MP.filter(x=>x.k==='drv'&&x.de===g.de&&x.vers===g.vers).forEach(x=>{ if(!seen.has(x.uid)){ seen.add(x.uid); L.push(x); } }); return L; };
+  const MP=openAdmin._mp||[], drv=g=>{ const L=[],seen=new Set(); MP.filter(x=>x.k==='drv'&&x.de===g.de&&x.vers===g.vers&&!isTest(x.uid)).forEach(x=>{ if(!seen.has(x.uid)){ seen.add(x.uid); L.push(x); } }); return L; };
   const all=Object.values(G).map(g=>({...g,M:Object.values(g.m).map(m=>({...m,c:contactTxt(m.uid,m.first)})).sort((a,b)=>!!a.c-!!b.c)}));
   const LM=all.filter(g=>g.M.length).sort((a,b)=>(b.M.filter(m=>!m.c).length-a.M.filter(m=>!m.c).length)||(b.M.length*2+b.v)-(a.M.length*2+a.v)||b.last-a.last);
   const LV=all.filter(g=>!g.M.length).sort((a,b)=>b.v-a.v||b.last-a.last);
@@ -2054,7 +2055,7 @@ function mailGroup(){ const d=openAdmin._data||[], g=$('#mg')?.value||'custom';
 function drawMail(){ const el=$('#amail'); if(!el) return;
   el.innerHTML=`<details id="cdet" style="margin-top:6px"><summary id="csum" style="cursor:pointer;font-weight:700;padding:6px 0">👥 Choisir les membres</summary><div class="hint">Pour le public « ☑️ Membres cochés » des envois groupés.</div><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; comSum(); drawComList(); loadBcLog(); }
 let TESTF={}; const isTest=uid=>!!TESTF[uid]?.t, tstat=uid=>TESTF[uid]?.s||null;
-async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
+async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=ATRIPS.filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
 const flagTag=uid=>(isTest(uid)?' <span class="tag" style="background:#ede9fe;color:#5b21b6">🧪 test</span>':'')+(tstat(uid)==='oui'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 testeur</span>':tstat(uid)==='invite'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 invité(e)</span>':'');
 let SEEN={}, PUSH=new Set(), PUSH_OK=false, UNCONF=new Set(); const SEEN_START=new Date('2026-12-02T12:00:00');
 const seenAt=uid=>SEEN[uid]?new Date(SEEN[uid]):null, isOnline=uid=>{ const d=seenAt(uid); return !!d&&Date.now()-d<5*6e4; }, seenDays=uid=>{ const d=seenAt(uid); return d?(Date.now()-d)/864e5:null; };

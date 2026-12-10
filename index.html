@@ -1979,13 +1979,15 @@ function contactTxt(uid,since){ const t=thr(uid); if(!t||!t.admin_at||(since&&ne
 function ntMsgFor(uid){ const U=(openAdmin._ntU||{})[uid]; if(!U) return ''; const p=(U.p||'').split(' ')[0], R=U.routes.map(r=>({...r,when:(r.when||'').replace(/ · /g,' ')})), MP=openAdmin._mp||[];
   const rt=r=>`${r.de} → ${r.vers}`, sameW=R.every(r=>r.when===R[0].when);
   const dem=R.length===1?`ta demande ${rt(R[0])}${R[0].when?' pour '+R[0].when:''}`:sameW?`tes demandes ${R.map(rt).join(' et ')}${R[0].when?' pour '+R[0].when:''}`:`tes demandes ${R.map(r=>rt(r)+(r.when?' ('+r.when+')':'')).join(' et ')}`;
-  const al=R.some(r=>r.al), drv=R.some(r=>MP.some(x=>x.k==='drv'&&x.de===r.de&&x.vers===r.vers&&!isTest(x.uid))), day=R.some(r=>r.day), time=R.some(r=>r.time);
+  const al=R.some(r=>r.al), drv=R.some(r=>MP.some(x=>x.k==='drv'&&x.de===r.de&&x.vers===r.vers&&!isTest(x.uid))), day=R.some(r=>r.day), time=R.some(r=>r.time), hour=R.some(r=>r.hour);
   const L=[`Salut ${p} 👋`,
     `J'ai vu ${dem}. Pas encore de conducteur pour l'instant, mais `+(al?`ton alerte est active : tu seras prévenu(e) dès qu'un trajet est publié.`:`crée une alerte : tu seras prévenu(e) dès qu'un trajet est publié 👉 https://covoit-andelys.fr/?go=alerte`)+(drv?` On a aussi prévenu les conducteurs qui font ${R.length>1?'l\'un de ces trajets':'ce trajet'}.`:'')];
-  if(!day||!time) L.push(!day&&!time?`Quels jours et à quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`:!day?`Quels jours en as-tu besoin ? Ça m'aide à trouver un conducteur.`:`À quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`);
+  if(!day||!hour) L.push(!day&&!time?`Quels jours et à quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`:!day?`Quels jours en as-tu besoin ?${hour?'':' Et vers quelle heure ?'} Ça m'aide à trouver un conducteur.`:time?`Vers quelle heure exactement ? Ça m'aide à trouver un conducteur.`:`À quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`);
   L.push(`🔁 Pour mettre toutes les chances de ton côté, partage ${R.length>1?'tes demandes':'ta demande'} dans tes groupes, à tes voisins, amis, collègues : Profil → 🔍 Mes alertes trajet → « 🔗 Partager »${al?'':' (une fois ton alerte créée)'}.`);
   if(PUSH_OK&&!PUSH.has(uid)) L.push(`🔔 Active les notifications pour être prévenu(e) tout de suite 👉 https://covoit-andelys.fr/?go=notifs`);
   L.push(`L'équipe Covoit' Andelys`); return L.join('\n\n'); }
+const srchList=m=>m.S?.length?`<details style="margin:2px 0 4px"><summary style="cursor:pointer;color:var(--g);font-size:13px;font-weight:700">Voir ${m.S.length>1?'ses '+m.S.length+' recherches':'sa recherche'}</summary>${srchRows(m)}</details>`:'';
+const srchRows=m=>(m.S||[]).slice().sort((a,b)=>new Date(b.le)-new Date(a.le)).map(x=>`<div style="font-size:13px;color:var(--m);padding:2px 0">🔎 ${fdm(x.le)} à ${hm(new Date(x.le))} · pour ${x.jour?esc(whenText(x.jour)):'n\'importe quel jour'} · aucun résultat</div>`).join('');
 function ntWrite(uid,p){ const U=(openAdmin._ntU||{})[uid]; openAdmThread(uid,p||U?.p||'','',ntMsgFor(uid)); }
 function ntVague(uid,p,de,vers){ openAdmThread(uid,p,'',`Salut ${(p||'').split(' ')[0]} 👋\n\nTon alerte « ${de||'Partout'} → ${vers||'Partout'} » est très large : peux-tu me dire où tu veux aller exactement, et à quelle heure ? Je pourrai mieux te trouver un conducteur.\n\nL'équipe Covoit' Andelys`); }
 function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const UT=openAdmin._UT||[], today=ymdL(Date.now()), w0=Date.now()-14*864e5;
@@ -1998,12 +2000,12 @@ function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const
     if(alertMatches(a,UT,a.uid).length) return;
     const g=gk(a.de,a.vers), m=mem(g,a.uid,a.prenom,a.le); m.al=1; addW(m,whenText(a.jour,a.jours,a.heure,a.creneau));
     if(!m.D) m.D={de:a.de,vers:a.vers,j:a.jour||'',js:a.jours||[],h:String(a.heure||'').slice(0,5),c:a.creneau||'tous',n:1};
-    if(a.jour||a.jours?.length) m.day=1; if(a.heure||(a.creneau&&a.creneau!=='tous')) m.time=1;
+    if(a.jour||a.jours?.length) m.day=1; if(a.heure||(a.creneau&&a.creneau!=='tous')) m.time=1; if(a.heure) m.hour=1;
     if(new Date(a.le)<new Date(m.first)) m.first=a.le; if(alertNear(a,UT,a.uid).length) g.near=1; g.last=Math.max(g.last,+new Date(a.le)); });
   (openAdmin._rs||[]).filter(x=>!x.resultats&&new Date(x.le)>=w0&&!isTest(x.uid)&&(!x.jour||x.jour>=today)).forEach(x=>{
     if(UT.some(t=>t.from_place===x.de&&t.to_place===x.vers&&t.seats-t.booked>0&&(!x.jour||ymdL(t.depart_at)===x.jour))) return;
     const g=gk(x.de,x.vers); g.last=Math.max(g.last,+new Date(x.le));
-    if(x.uid){ const m=mem(g,x.uid,x.prenom,x.le); m.n++; if(new Date(x.le)>new Date(m.last)) m.last=x.le; if(new Date(x.le)<new Date(m.first)) m.first=x.le;
+    if(x.uid){ const m=mem(g,x.uid,x.prenom,x.le); m.n++; (m.S=m.S||[]).push(x); if(new Date(x.le)>new Date(m.last)) m.last=x.le; if(new Date(x.le)<new Date(m.first)) m.first=x.le;
       if(x.jour){ addW(m,whenText(x.jour)); m.day=1; } if(!m.D) m.D={de:x.de,vers:x.vers,j:x.jour||'',js:[],h:'',c:'tous',n:1}; }
     else { g.v++; } });
   const MP=openAdmin._mp||[], drv=g=>{ const L=[],seen=new Set(); MP.filter(x=>x.k==='drv'&&x.de===g.de&&x.vers===g.vers&&!isTest(x.uid)).forEach(x=>{ if(!seen.has(x.uid)){ seen.add(x.uid); L.push(x); } }); return L; };
@@ -2011,11 +2013,11 @@ function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const
   const LM=all.filter(g=>g.M.length).sort((a,b)=>(b.M.filter(m=>!m.c).length-a.M.filter(m=>!m.c).length)||(b.M.length*2+b.v)-(a.M.length*2+a.v)||b.last-a.last);
   const LV=all.filter(g=>!g.M.length).sort((a,b)=>b.v-a.v||b.last-a.last);
   // un message par membre, avec toutes ses demandes
-  const U={}; LM.forEach(g=>g.M.forEach(m=>{ const u=U[m.uid]=U[m.uid]||{p:m.p,routes:[]}; u.routes.push({de:g.de,vers:g.vers,when:m.when.join(', '),al:m.al,day:m.day,time:m.time}); }));
+  const U={}; LM.forEach(g=>g.M.forEach(m=>{ const u=U[m.uid]=U[m.uid]||{p:m.p,routes:[]}; u.routes.push({de:g.de,vers:g.vers,when:m.when.join(', '),al:m.al,day:m.day,time:m.time,hour:m.hour}); }));
   openAdmin._ntU=U; openAdmin._nt={}; LM.forEach(g=>openAdmin._nt[g.k]=g);
   admCount('nt',LM.filter(g=>g.M.some(m=>!m.c)).length);
   const pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
-  const mLine=m=>`<div style="border-top:1px dashed #e5e7eb;padding:7px 0${m.c?';opacity:.55':''}"><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${m.uid}','${jsq(m.p||'')}')"><b>${esc(m.p||'?')}</b></button>${flagTag(m.uid)}<small style="color:var(--m)"> · ${[m.al?'🔔 alerte':'',m.n?`🔎 ${pl(m.n,'recherche')}`:'',m.when.map(esc).join(', ')].filter(Boolean).join(' · ')}</small><br>`
+  const mLine=m=>`<div style="border-top:1px dashed #e5e7eb;padding:7px 0${m.c?';opacity:.55':''}"><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${m.uid}','${jsq(m.p||'')}')"><b>${esc(m.p||'?')}</b></button>${flagTag(m.uid)}<small style="color:var(--m)"> · ${[m.al?'🔔 alerte':'',m.n?`🔎 ${pl(m.n,'recherche')}`:'',m.when.map(esc).join(', ')].filter(Boolean).join(' · ')}</small><br>${srchList(m)}`
       +(m.c?`<small style="color:var(--g);font-weight:700">${m.c}</small> <button class="link" style="font-size:13px" onclick="ntWrite('${m.uid}')">réécrire</button>`
          :`<button class="btn small sec" style="width:auto;margin:4px 0 0" onclick="ntWrite('${m.uid}')">💬 Lui écrire</button>${U[m.uid]?.routes.length>1?` <small style="color:var(--m)">(un seul message pour ses ${U[m.uid].routes.length} demandes)</small>`:''}`)+`</div>`;
   const drvLine=g=>{ if(!openAdmin._mp) return ''; const L=drv(g); return L.length?`<div style="margin-top:6px;font-size:13px;color:var(--g);font-weight:700">🚗 ${L.length} conducteur${L.length>1?'s':''} prévenu${L.length>1?'s':''} : ${L.map(x=>`${esc(x.prenom||'?')} (${fdm(x.at)})`).join(', ')}</div>`
@@ -2850,7 +2852,7 @@ async function openHistory(uid,name){ const u=(openAdmin._data||[]).find(x=>x.ui
     const T2=[]; (A.alertes||[]).forEach(a=>{ const m=alertMatches(a,UT,uid); if(m.length&&!relAt(uid)&&u?.email) T2.push(`Son alerte <b>${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}</b> correspond à ${m.length} trajet${m.length>1?'s':''} <button class="btn small" style="width:auto;margin:4px 0 0" onclick="relance(['${jsq(u.email)}'],['${uid}'],'${nm}',${esc(JSON.stringify(m.slice(0,3).map(t=>t.id)))})">💬 Le lui dire</button>`); });
     { const G2=Object.values(openAdmin._nt||{}).map(g=>({g,m:g.M.find(x=>x.uid===uid)})).filter(x=>x.m);
       if(G2.length){ const c=G2[0].m.c;
-        T2.push(G2.map(({g,m})=>`🔎 Cherche <b>${esc(g.de)} → ${esc(g.vers)}</b>${m.when.length?' · '+esc(m.when.join(', ')):''}${m.n?` · ${m.n} recherche${m.n>1?'s':''}, dernière le ${fdm(m.last)} à ${hm(new Date(m.last))}`:''}${m.al?' · 🔔 alerte':''} · aucun trajet`).join('<br>')
+        T2.push(G2.map(({g,m})=>`🔎 Cherche <b>${esc(g.de)} → ${esc(g.vers)}</b>${m.when.length?' · '+esc(m.when.join(', ')):''}${m.n?` · ${m.n} recherche${m.n>1?'s':''}, dernière le ${fdm(m.last)} à ${hm(new Date(m.last))}`:''}${m.al?' · 🔔 alerte':''} · aucun trajet${srchList(m)}`).join('<br>')
           +`${c?`<br><small style="color:var(--g);font-weight:700">${c}</small>`:''}<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn small" style="width:auto;margin:0" onclick="ntWrite('${uid}','${nm}')">💬 ${c?'Lui réécrire':'Lui écrire'}</button><button class="btn small sec" style="width:auto;margin:0" onclick="fbPostReq('${jsq(G2[0].g.k)}')">📣 Post FB</button></span>`); } }
     if((A.trajets||[]).length&&u&&!(u.car_model||'').trim()) T2.push(`Véhicule non renseigné <button class="btn small" style="width:auto;margin:4px 0 0" onclick="qrCar('${uid}','${nm}')">💬 Le demander</button>`);
     if((A.trajets||[]).some(t=>dup(t)||new Date(t.depart).getHours()<5)) T2.push('Un trajet à une heure à vérifier (voir ci-dessous)');

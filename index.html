@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-10b'; let _vChk=0;
+const APP_V='2026-12-10c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -448,13 +448,15 @@ async function schedEdit(id){ const x=SCHL.find(y=>y.id===id); if(!x) return; co
   else if(x.uids?.length===1&&x.kind==='tchat'){ await openAdmThread(x.uids[0],x.prenom||'','',x.body); open('atsch'); }
   else { mailSel.clear(); (x.uids||[]).forEach(uid=>{ const u=(openAdmin._data||[]).find(z=>z.uid===uid); if(u?.email) mailSel.add(u.email); }); bcastForm(x.kind); const t=$('#bcm'); if(t){ t.value=x.body||''; growBox(t); } if(x.subject&&$('#bcs')) $('#bcs').value=x.subject; bcPrev(x.kind); open('bcsch'); }
   toast('✏️ Modifie puis touche « Programmer » de nouveau'); }
-function admBubble(){ const V=(openAdmin._data||[]).filter(u=>u.verified&&u.uid!==user.id&&!isTest(u.uid)).length, N=(openAdmin._data||[]).filter(u=>u.uid!==user.id&&!isTest(u.uid)).length;
-  sheet(`<h2>💬 Créer une bulle</h2><div class="hint">Visible 6 h par ceux qui ouvrent l'appli. 1 ou 2 par semaine maximum.</div><div class="note" style="margin:6px 0">✓ <b>${V}</b> membre${V>1?'s':''} vérifié${V>1?'s':''} sur <b>${N}</b> aujourd'hui</div>
+function admBubble(){ const V=(openAdmin._data||[]).filter(u=>u.verified&&u.uid!==user.id&&!isTest(u.uid)).length, N=(openAdmin._data||[]).filter(u=>u.uid!==user.id&&!isTest(u.uid)).length,
+    LV=(openAdmin._data||[]).filter(u=>u.verified&&BDG.v[u.uid]&&u.uid!==user.id&&!isTest(u.uid)).sort((a,b)=>new Date(BDG.v[b.uid])-new Date(BDG.v[a.uid]))[0];
+  sheet(`<h2>💬 Créer une bulle</h2><div class="hint">Visible 6 h par ceux qui ouvrent l'appli. 1 ou 2 par semaine maximum.</div><div class="note" style="margin:6px 0">✓ <b>${V}</b> membre${V>1?'s':''} vérifié${V>1?'s':''} sur <b>${N}</b> aujourd'hui${LV?`<br>Dernier vérifié : <b>${esc(LV.first_name||'?')}</b>, le ${fdm(BDG.v[LV.uid])} <button type="button" class="btn small sec" style="width:auto;margin:4px 0 0;padding:4px 10px" onclick="bbUseLast('${jsq((LV.first_name||'').split(' ')[0])}')">Utiliser</button>`:''}</div>
   <label>Titre (court)</label><input id="bbt" maxlength="90" placeholder="Ex : 🤝 Nouveau partenaire : La Maison L" oninput="bbPrev()">
   <label>Petite phrase (facultatif)</label><input id="bbb" maxlength="140" placeholder="Ex : Point de rendez-vous rue Grande" oninput="bbPrev()">
   <label>En touchant la bulle, ouvrir…</label><select id="bbl" onchange="bbPrev()"><option value="">Rien</option><option value="chercher">🔎 Rechercher un trajet</option><option value="proposer">🚗 Proposer un trajet</option><option value="alerte">🔔 Créer une alerte</option><option value="badge">🪪 Le badge Vérifié</option><option value="inviter">🙌 Inviter un ami</option><option value="notifs">🔔 Activer les notifications</option></select>
   <div class="hint" style="margin-top:10px"><b>👀 Aperçu</b></div><div id="bbpv"></div>
   <button class="btn" onclick="admBubbleSend(this)">📣 Publier la bulle maintenant</button>${schedBox('bbsch',18,'bbSched(this)','Programmer la bulle')}<button class="btn sec" onclick="adSet('bulle',null);closeSheet()">Annuler</button>`); adBind('bulle',['bbt','bbb','bbl'],bbPrev); bbPrev(); }
+function bbUseLast(n){ $('#bbt').value=`✓ ${n} a obtenu son badge Vérifié 🎉`; $('#bbb').value='Et toi ? Touche ici pour obtenir ton badge'; $('#bbl').value='badge'; adSet('bulle',{bbt:$('#bbt').value,bbb:$('#bbb').value,bbl:'badge'}); bbPrev(); }
 async function bbSched(b){ const t=$('#bbt').value.trim(); if(!t) return toast('Indique un titre'); const at=schedAt('bbsch'); if(!at) return; b.disabled=true;
   const ok=await schedAdd({kind:'bulle',at,title:t,body:$('#bbb').value.trim(),link:$('#bbl').value}); b.disabled=false; if(ok){ adSet('bulle',null); closeSheet(); } }
 function bbPrev(){ const el=$('#bbpv'); if(!el) return; const t=$('#bbt').value.trim(), b=$('#bbb').value.trim();
@@ -1695,14 +1697,19 @@ async function openAdmin(refresh){
       const keys=Object.keys(G).sort((a,b)=>(!a)-(!b)||G[b].d-G[a].d||G[b].n-G[a].n||a.localeCompare(b));
       head=`<div class="hint">🚗 conducteur = a déjà publié un trajet · 🧍 les autres membres. Ville déduite des trajets, réservations et alertes.</div>`+keys.map(c=>`<button class="meta" style="width:100%;text-align:left;cursor:pointer;border-radius:12px;padding:10px 12px;margin-bottom:6px;border:1px solid ${cs===c?'var(--g)':'var(--b)'};background:${cs===c?'#e6f4f1':'#fff'}" onclick="openAdmin._city=${cs===c?'undefined':`'${jsq(c)}'`};openAdmin._draw()"><span><b>📍 ${esc(c||'Ville inconnue')}</b><br><small>🚗 ${G[c].d} conducteur${G[c].d>1?'s':''} · 🧍 ${G[c].p} autre${G[c].p>1?'s':''}</small></span><span>${cs===c?'▾':'›'}</span></button>${cs===c?'<div style="margin:0 0 10px 10px" id="acity"></div>':''}`).join('');
       if(cs===undefined){ $('#alist').innerHTML=head; return; } rows=rows.filter(u=>(CITY[u.uid]||'')===cs).sort((a,b)=>(b.nb_trips||0)-(a.nb_trips||0)); }
-    if(fil!=='city') rows.sort((a,b)=>(seenAt(b.uid)||0)-(seenAt(a.uid)||0)||(a.first_name||'').localeCompare(b.first_name||''));
+    const ts=x=>x?+new Date(x):0;
+    if(fil==='ver') rows.sort((a,b)=>ts(BDG.v[b.uid])-ts(BDG.v[a.uid])||(a.first_name||'').localeCompare(b.first_name||''));
+    else if(fil==='new'||fil==='unc') rows.sort((a,b)=>ts(b.joined)-ts(a.joined));
+    else if(fil==='pend') rows.sort((a,b)=>(ts(BDG.d[a.uid])||9e15)-(ts(BDG.d[b.uid])||9e15));
+    else if(fil!=='city') rows.sort((a,b)=>(seenAt(b.uid)||0)-(seenAt(a.uid)||0)||(a.first_name||'').localeCompare(b.first_name||''));
+    const ordTxt={ver:'du plus récemment vérifié au plus ancien',new:'du dernier inscrit au premier',unc:'du dernier inscrit au premier',pend:'la plus ancienne demande d\'abord'}[fil]||'les plus actifs d\'abord';
     const tot=rows.length, lim=openAdmin._lim||20; if(fil!=='city'&&!q) rows=rows.slice(0,lim);
-    $('#alist').innerHTML=head; const box=fil==='city'?$('#acity'):$('#alist'); box.innerHTML+=`<div class="hint">${rows.length<tot?`${rows.length} sur ${tot} membres · les plus actifs d'abord`:`${tot} membre${tot>1?'s':''}`}${fil!=='all'?` · <button class="link" onclick="selFiltered()">☑️ Sélectionner ces membres pour un e-mail</button>`:''}</div>`+rows.map(u=>{ const nm=jsq(u.first_name||''), op=`openHistory('${u.uid}','${nm}')`, exp=u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30);
-      const sum=[u.car_model&&'🚗 '+esc(u.car_model), u.nb_trips&&`📍 ${u.nb_trips} trajet${u.nb_trips>1?'s':''}${u.nb_upcoming?` (${u.nb_upcoming} à venir)`:''}`, u.nb_bookings&&`🎫 ${u.nb_bookings} réserv.`, u.nb_alerts&&alertSum(u.uid,u.nb_alerts), u.verif_pending&&'📄 badge demandé'].filter(Boolean).join(' · ')||`inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}`;
+    $('#alist').innerHTML=head; const box=fil==='city'?$('#acity'):$('#alist'); box.innerHTML+=`<div class="hint">${rows.length<tot?`${rows.length} sur ${tot} membres · ${ordTxt}`:`${tot} membre${tot>1?'s':''}${fil!=='all'&&fil!=='city'?' · '+ordTxt:''}`}${fil!=='all'?` · <button class="link" onclick="selFiltered()">☑️ Sélectionner ces membres pour un e-mail</button>`:''}</div>`+rows.map(u=>{ const nm=jsq(u.first_name||''), op=`openHistory('${u.uid}','${nm}')`, exp=u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30);
+      const sum=[u.car_model&&'🚗 '+esc(u.car_model), u.nb_trips&&`📍 ${u.nb_trips} trajet${u.nb_trips>1?'s':''}${u.nb_upcoming?` (${u.nb_upcoming} à venir)`:''}`, u.nb_bookings&&`🎫 ${u.nb_bookings} réserv.`, u.nb_alerts&&alertSum(u.uid,u.nb_alerts), u.verif_pending&&'📄 badge demandé'+(BDG.d[u.uid]?' le '+fdm(BDG.d[u.uid]):''), fil==='ver'&&BDG.v[u.uid]&&'✓ vérifié le '+fdm(BDG.v[u.uid])].filter(Boolean).join(' · ')||`inscrit le ${new Date(u.joined).toLocaleDateString('fr-FR')}`;
       return `<div class="meta"><span style="display:flex;align-items:center">${u.email?`<input type="checkbox" style="width:22px;height:22px;flex:none;margin:0 8px 0 0" ${mailSel.has(u.email)?'checked':''} onchange="toggleSel('${jsq(u.email)}',this.checked)">`:''}<span style="cursor:pointer" onclick="${op}">${av(u.first_name,u.avatar_url)}</span><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="${op}"><b>${esc(u.first_name||'—')}</b></button>${u.verified?'<span class="tag t-ok">✓</span>':''}${flagTag(u.uid)}${exp?`<span class="tag" style="background:#fef3c7;color:#92400e">${u.verified?'⌛ '+fdate(u.verified_until):'expiré'}</span>`:''}${u.blocked?'<span class="tag" style="background:#fee2e2;color:#b91c1c">🚫</span>':''}${uncTxt(u.uid)}<br><small style="color:var(--m)">${seenTxt(u.uid)}${pushTxt(u.uid)} · ${esc(u.email||'')}<br>${sum}</small></span></span>
       ${UNCONF.has(u.uid)?`<button class="btn small" style="width:auto" onclick="confirmUser('${u.uid}',this)">✅ Confirmer</button>`:u.verif_pending&&!u.verified?`<button class="btn small" onclick="setVerified('${u.uid}',true,this)">✓ Vérifier</button>`:''}</div>`; }).join('')+(rows.length<tot?`<button class="btn sec" onclick="openAdmin._lim=(openAdmin._lim||20)+20;openAdmin._draw()">Afficher 20 de plus (${tot-rows.length} restants)</button>`:''); };
   openAdmin._rows=()=>{ const f=openAdmin._fil||'all', ff=(FIL.find(x=>x[0]===f)||FIL[0])[2]; return (data||[]).filter(ff).filter(u=>f!=='city'||openAdmin._city===undefined||(CITY[u.uid]||'')===openAdmin._city); };
-  openAdmin._draw=draw; openAdmin._drawFil=drawFil; $('#aq').oninput=draw; openAdmin._lim=20; drawFil(); draw(); openAdmin._data=data; loadSeen(); loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadTeamAdmin(); loadCities(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats(); loadFlags();
+  openAdmin._draw=draw; openAdmin._drawFil=drawFil; $('#aq').oninput=draw; openAdmin._lim=20; drawFil(); draw(); openAdmin._data=data; loadSeen(); loadVerifQueue(); loadReports(); drawMail(); loadArchives(); loadAdminAnnc(); loadGroups(true).then(drawGroupsTab); loadPartAdmin(); loadTeamAdmin(); loadCities(); loadDemand2(); loadAdminTrips(); loadAdminPay(); loadStats(); loadFlags(); loadBadgeDates();
 }
 
 async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,error}=await sb.rpc('admin_payments');
@@ -2100,6 +2107,8 @@ function mailGroup(){ const d=openAdmin._data||[], g=$('#mg')?.value||'custom';
   return d.filter(u=>u.email && (g==='all' || (g==='unverified'&&!u.verified) || (g==='unverified_drivers'&&!u.verified&&u.car_model) || (g==='verified'&&u.verified))); }
 function drawMail(){ const el=$('#amail'); if(!el) return;
   el.innerHTML=`<details id="cdet" style="margin-top:6px"><summary id="csum" style="cursor:pointer;font-weight:700;padding:6px 0">👥 Choisir les membres</summary><div class="hint">Pour le public « ☑️ Membres cochés » des envois groupés.</div><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; comSum(); drawComList(); loadBcLog(); }
+let BDG={v:{},d:{}};
+async function loadBadgeDates(){ const {data,error}=await sb.rpc('admin_badge_dates'); if(error) return; BDG={v:data?.v||{},d:data?.d||{}}; openAdmin._draw?.(); }
 let TESTF={}; const isTest=uid=>!!TESTF[uid]?.t, tstat=uid=>TESTF[uid]?.s||null;
 async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; drawSeenStats(); if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=ATRIPS.filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
 const flagTag=uid=>(isTest(uid)?' <span class="tag" style="background:#ede9fe;color:#5b21b6">🧪 test</span>':'')+(tstat(uid)==='oui'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 testeur</span>':tstat(uid)==='invite'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 invité(e)</span>':'');
@@ -2386,20 +2395,21 @@ function feedOn(){ try{ return localStorage.getItem('covoit_feed')!=='off'; }cat
 function setFeed(cb){ try{ localStorage.setItem('covoit_feed', cb.checked?'on':'off'); }catch(e){} toast(cb.checked?'Bulles d\'activité activées':'Bulles d\'activité désactivées'); }
 async function loadFeed(){
   if(!feedOn() || document.hidden) return;
-  let last=0; try{ last=+(localStorage.getItem('covoit_feed_last')||0); }catch(e){}
-  const since=new Date(Date.now()-6*36e5).toISOString();
-  const {data}=await sb.from('community_feed').select('*').gt('id',last).gt('created_at',since).order('id',{ascending:true}).limit(20);
-  if(!data?.length) return;
-  try{ localStorage.setItem('covoit_feed_last', String(data[data.length-1].id)); }catch(e){}
-  const fresh=data.filter(f=>!user||f.actor!==user.id).filter(f=>f.kind!=='imminent'||Date.now()-new Date(f.created_at)<30*6e4);
-  FEEDQ.push(...fresh.slice(-3)); showFeed(); }
+  let last=0, seen=[]; try{ last=+(localStorage.getItem('covoit_feed_last')||0); seen=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); }catch(e){}
+  const since=new Date(Date.now()-7*864e5).toISOString();
+  const {data}=await sb.from('community_feed').select('*').gt('created_at',since).order('id',{ascending:false}).limit(40);
+  if(!data?.length) return; const S=new Set(seen), age=f=>Date.now()-new Date(f.created_at);
+  const fresh=data.filter(f=>f.id>last||!last).filter(f=>!S.has(f.id)&&!FEEDQ.some(q=>q.id===f.id)).filter(f=>!user||f.actor!==user.id)
+    .filter(f=>f.kind==='imminent'?age(f)<30*6e4:['admin','badge','verifie'].includes(f.kind)?true:age(f)<2*864e5);
+  FEEDQ.push(...fresh.slice(0,3)); showFeed(); }
+function feedSeen(id){ try{ const a=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); if(!a.includes(id)) a.push(id); localStorage.setItem('covoit_feed_seen',JSON.stringify(a.slice(-150))); }catch(e){} }
 function showFeed(){
-  if(feedBusy || !FEEDQ.length || $('#tact')) return; ibarPause(); const f=FEEDQ.shift(), el=$('#feedb'); if(!el) return; feedBusy=true;
+  if(feedBusy || !FEEDQ.length || $('#tact')) return; ibarPause(); const f=FEEDQ.shift(), el=$('#feedb'); if(!el) return; feedBusy=true; feedSeen(f.id);
   const bdg=f.kind==='badge'&&user&&!me?.verified, go2=f.kind==='palier'?'inviter':f.kind==='resa'?(user?'chercher':'proposer'):(f.link||'');
   el.innerHTML=`<b>${esc(f.title)}</b>${bdg?'<small>Et toi ? <u>Obtenir le mien →</u></small>':f.body?`<small>${esc(f.body)}</small>`:''}${f.trip_id?'<small style="display:block;margin-top:2px;text-decoration:underline">Voir le trajet →</small>':!bdg&&f.link&&LK_FEED[f.link]?`<small style="display:block;margin-top:2px;text-decoration:underline">${f.link==='badge'&&me?.verified?'Voir mon badge →':LK_FEED[f.link]}</small>`:''}<button aria-label="Fermer" onclick="event.stopPropagation();hideFeed()">✕</button>`;
   el.onclick=()=>{ hideFeed(); if(bdg) return goTo('badge'); if(go2) return goTo(go2); if(f.trip_id) openFeedTrip(f.trip_id); };
   requestAnimationFrame(()=>el.classList.add('on')); clearTimeout(feedTimer); feedTimer=setTimeout(hideFeed, 7000); }
-function hideFeed(){ const el=$('#feedb'); if(el) el.classList.remove('on'); clearTimeout(feedTimer); setTimeout(()=>{ feedBusy=false; showFeed(); bannerFree(); }, 600); }
+function hideFeed(){ const el=$('#feedb'); if(el) el.classList.remove('on'); clearTimeout(feedTimer); setTimeout(()=>{ feedBusy=false; FEEDQ.length?showFeed():bannerFree(); }, FEEDQ.length?2000:600); }
 async function openFeedTrip(id){ if(mode!=='passenger' && typeof setMode==='function') setMode('passenger'); go('search');
   const {data:t}=await sb.from('trips').select('*, driver:profiles!trips_driver_id_fkey(first_name,verified,paypal_me,accepts_cash,stripe_ready,car_model,car_color,avatar_url,bio,rating_avg,rating_count,created_at,fuel_type)').eq('id',id).gt('depart_at',new Date().toISOString()).maybeSingle();
   if(!t) return toast('Ce trajet n\'est plus disponible');

@@ -1706,6 +1706,17 @@ function fbPost(de,vers,creneau,n,quand){ de=de||'Les Andelys'; vers=vers||'n\'i
   const qui = n>1 ? `${n} personnes cherchent` : 'Une personne cherche';
   const t=`🙏 ${n>1?'Ils ont':'Un voisin a'} besoin de vous !\n\n${qui} un covoiturage :\n📍 ${de} → ${vers}${quand?`\n📅 ${quand}`:SLOT_FB[creneau]?`\n🕐 ${SLOT_FB[creneau]}`:''}\n\n🚗 Vous faites déjà ce trajet ? Aidez-${n>1?'les':'le'} à se rendre à destination : publiez-le en 1 minute sur Covoit' Andelys, ${n>1?'ils sont prévenus':'il est prévenu'} tout de suite et vous partagez vos frais d'essence.\n👉 ${demUrl({de,vers,c:creneau||'tous',n})}\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
   fbImg({k:'need',de,vers,l1:quand||SLOT_FB[creneau]||'',n,t}); }
+// Post pour un trajet demandé par plusieurs membres : une ligne et un lien par demande (sans prénom)
+function fbPostReq(k){ const g=(openAdmin._nt||{})[k]; if(!g) return toast('Trajet introuvable'); const n=g.M.length, cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):'';
+  const R=g.M.map(m=>({w:cap((m.when.join(', ')||'').replace(/ · /g,' '))||'Date et heure à convenir',u:demUrl(m.D||{de:g.de,vers:g.vers,c:'tous',n:1})}));
+  const t=`Bonjour à tous 👋\n\n🙏 ${n>1?'Ils ont':'Un voisin a'} besoin de vous !\n\n${n>1?n+' voisins cherchent':'Un voisin cherche'} un covoiturage 📍 ${g.de} → ${g.vers} :\n\n`
+    +R.map(r=>`• ${r.w}\n👉 ${r.u}`).join('\n\n')
+    +`\n\n🚗 Vous faites ${n>1?'l\'un de ces trajets ? Touchez son lien':'ce trajet ? Touchez le lien'} et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+  const D=R.map(r=>r.w.replace(/^(Lundi|Mardi|Mercredi|Jeudi|Vendredi|Samedi|Dimanche) (\d+) (\S+)/,(x,d,j,mo)=>d.slice(0,3)+'. '+j+' '+mo));
+  fbImg({k:'need',de:g.de,vers:g.vers,n,dates:D.length>4?[...D.slice(0,3),`+ ${D.length-3} autres demandes`]:D,t}); }
+// Post pour une recherche de visiteur : on ne peut pas le prévenir, on ne le promet pas
+function fbPostVis(de,vers){ const t=`Bonjour à tous 👋\n\n🙋 Quelqu'un cherche un covoiturage :\n📍 ${de} → ${vers}\n\n🚗 Vous faites ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : il pourra le trouver et réserver, et vous partagez vos frais d'essence.\n👉 ${demUrl({de,vers,c:'tous',n:1})}\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;
+  fbImg({k:'need',de,vers,n:1,vis:1,t}); }
 // ===== Post Facebook avec image (admin) =====
 const FB_GROUPS={
  'Les Andelys':['Les Andelys parlons-en','LES ANDELYS Actu et Ventes','Commerçants Les Andelys 27','Tu sais que tu viens des Andelys'],
@@ -1739,14 +1750,17 @@ function fbDraw(o){ const S=1080, cv=document.createElement('canvas'); cv.width=
   const badge=need?(o.n>1?'🙋 Passagers en attente':'🙋 Passager en attente'):'✅ Places disponibles'; c.font=`800 34px ${F}`; const bw=c.measureText(badge).width+56;
   c.fillStyle='#fde68a'; fbRR(c,S-72-bw,64,bw,60,30); c.fill(); c.fillStyle='#78350f'; c.fillText(badge,S-72-bw+28,95);
   c.fillStyle='#fff'; c.font=`800 76px ${F}`; c.textBaseline='alphabetic'; const T=o.me?(need?['🙏 J\'ai besoin','de vous !']:['🚗 Je pars, il me','reste des places !']):(need?['🙏 '+(o.n>1?'Ils ont':'Un voisin a'),'besoin de vous !']:['🚗 Une place libre','près de chez vous !']); c.fillText(T[0],72,232); c.fillText(T[1],72,316);
-  c.font=`500 34px ${F}`; c.fillText(o.me?(need?'Je cherche un covoiturage :':'Une place pour vous dans ma voiture :'):need?(o.n>1?`${o.n} voisins cherchent un covoiturage :`:'Un voisin cherche un covoiturage :'):'Une place pour vous dans ce covoiturage :',72,376);
+  c.font=`500 34px ${F}`; c.fillText(o.me?(need?'Je cherche un covoiturage :':'Une place pour vous dans ma voiture :'):need?(o.vis?'Quelqu\'un cherche un covoiturage :':o.n>1?`${o.n} voisins cherchent un covoiturage :`:'Un voisin cherche un covoiturage :'):'Une place pour vous dans ce covoiturage :',72,376);
   c.fillStyle='#fff'; fbRR(c,72,410,S-144,need?110:220,28); c.fill(); c.fillStyle='#0f4c45';
   c.font=`600 32px ${F}`; const rsv=need&&o.l1?c.measureText(o.l1).width+40:0;
   let fs=50; const route=`📍 ${o.de} → ${o.vers}`; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(route).width>S-220-rsv&&fs>28); c.fillText(route,108,need?480:476);
   c.font=`600 32px ${F}`; c.fillStyle='#0f766e';
   if(need){ if(o.l1){ c.textAlign='right'; c.fillText(o.l1,S-108,480); c.textAlign='left'; } }
   else { if(o.l1) c.fillText('📅 '+o.l1,108,536); if(o.l2) c.fillText('👥 '+o.l2,108,592); }
-  const B=need?[o.me?'🔔 Je suis prévenu(e) dès que vous publiez':'🔔 Il sera prévenu dès que vous publiez','✅ Inscription gratuite','💶 Vous fixez votre prix (partage des frais)','✋ Vous choisissez vos passagers']:['⚡ Réservez en quelques secondes','💶 Frais partagés, petit prix','🔔 Créez une alerte pour vos trajets','✅ Inscription gratuite'];
+  const B=need?[o.me?'🔔 Je suis prévenu(e) dès que vous publiez':o.vis?'🙋 Il pourra réserver dès que vous publiez':(o.n>1?'🔔 Ils seront prévenus dès que vous publiez':'🔔 Il sera prévenu dès que vous publiez'),'✅ Inscription gratuite','💶 Vous fixez votre prix (partage des frais)','✋ Vous choisissez vos passagers']:['⚡ Réservez en quelques secondes','💶 Frais partagés, petit prix','🔔 Créez une alerte pour vos trajets','✅ Inscription gratuite'];
+  if(need&&o.dates?.length){ let y=584; c.fillStyle='#fff'; c.font=`700 36px ${F}`; o.dates.slice(0,4).forEach(d=>{ let f=36; c.font=`700 ${f}px ${F}`; while(c.measureText('📅 '+d).width>S-144&&f>24){ f-=2; c.font=`700 ${f}px ${F}`; } c.fillText('📅 '+d,72,y); y+=50; });
+    c.font=`700 34px ${F}`; if(y<=740) c.fillText(B[0],72,y+14); fbShareLine(c,F,S);
+    c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left'; return cv; }
   c.fillStyle='#fff'; c.font=`500 32px ${F}`; let y=need?586:690; fbWrap(c,need?'Vous faites ce trajet ? Publiez-le en 1 minute et partagez vos frais d\'essence.':'Réservez directement dans l\'appli, avec le lien sous ce post.',S-144).forEach(l=>{ c.fillText(l,72,y); y+=42; });
   y+=26; c.font=`700 34px ${F}`; B.forEach(l=>{ if(y<790){ c.fillText(l,72,y); y+=56; } });
   fbShareLine(c,F,S);
@@ -1981,13 +1995,14 @@ function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const
     if(!a.de||!a.vers){ if(!al.some(b=>b.uid===a.uid&&b.de&&b.vers)) V.push(a); return; }
     if(alertMatches(a,UT,a.uid).length) return;
     const g=gk(a.de,a.vers), m=mem(g,a.uid,a.prenom,a.le); m.al=1; addW(m,whenText(a.jour,a.jours,a.heure,a.creneau));
+    if(!m.D) m.D={de:a.de,vers:a.vers,j:a.jour||'',js:a.jours||[],h:String(a.heure||'').slice(0,5),c:a.creneau||'tous',n:1};
     if(a.jour||a.jours?.length) m.day=1; if(a.heure||(a.creneau&&a.creneau!=='tous')) m.time=1;
     if(new Date(a.le)<new Date(m.first)) m.first=a.le; if(alertNear(a,UT,a.uid).length) g.near=1; g.last=Math.max(g.last,+new Date(a.le)); });
   (openAdmin._rs||[]).filter(x=>!x.resultats&&new Date(x.le)>=w0&&!isTest(x.uid)&&(!x.jour||x.jour>=today)).forEach(x=>{
     if(UT.some(t=>t.from_place===x.de&&t.to_place===x.vers&&t.seats-t.booked>0&&(!x.jour||ymdL(t.depart_at)===x.jour))) return;
     const g=gk(x.de,x.vers); g.last=Math.max(g.last,+new Date(x.le));
     if(x.uid){ const m=mem(g,x.uid,x.prenom,x.le); m.n++; if(new Date(x.le)>new Date(m.last)) m.last=x.le; if(new Date(x.le)<new Date(m.first)) m.first=x.le;
-      if(x.jour){ addW(m,whenText(x.jour)); m.day=1; } }
+      if(x.jour){ addW(m,whenText(x.jour)); m.day=1; } if(!m.D) m.D={de:x.de,vers:x.vers,j:x.jour||'',js:[],h:'',c:'tous',n:1}; }
     else { g.v++; } });
   const MP=openAdmin._mp||[], drv=g=>{ const L=[],seen=new Set(); MP.filter(x=>x.k==='drv'&&x.de===g.de&&x.vers===g.vers).forEach(x=>{ if(!seen.has(x.uid)){ seen.add(x.uid); L.push(x); } }); return L; };
   const all=Object.values(G).map(g=>({...g,M:Object.values(g.m).map(m=>({...m,c:contactTxt(m.uid,m.first)})).sort((a,b)=>!!a.c-!!b.c)}));
@@ -2006,9 +2021,9 @@ function drawNoTrip(){ const el=$('#ant'); if(!el||!openAdmin._al) return; const
   const card=g=>`<div class="card" style="padding:12px 14px;margin:8px 0"><b style="font-size:16px">${esc(g.de)} → ${esc(g.vers)}</b>
     <div class="hint" style="margin:2px 0 4px">${['👤 '+pl(g.M.length,'membre'),g.v?'👀 '+pl(g.v,'recherche')+' de visiteur'+(g.v>1?'s':''):''].filter(Boolean).join(' · ')} · dernière le ${fdm(g.last)}${g.near?' · ↪️ un trajet passe près':''}</div>
     ${g.M.map(mLine).join('')}${drvLine(g)}
-    <button class="btn small sec" style="margin:8px 0 0" onclick="fbPost('${jsq(g.de)}','${jsq(g.vers)}','tous',${Math.max(1,g.M.length+g.v)},'${jsq(g.M.length===1?g.M[0].when[0]||'':'')}')">📣 Post FB</button></div>`;
+    <button class="btn small sec" style="margin:8px 0 0" onclick="fbPostReq('${jsq(g.k)}')">📣 Post FB</button></div>`;
   el.innerHTML=(LM.length?LM.map(card).join(''):'<div class="note">Aucun membre en attente de trajet ✅</div>')
-    +(LV.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">👀 Recherches de visiteurs non inscrits <span class="tag">${LV.length}</span></summary><div class="hint">On ne peut pas les prévenir : un Post FB est le seul moyen de les toucher.</div>${LV.map(g=>`<div class="meta"><span><b>${esc(g.de)} → ${esc(g.vers)}</b><br><small style="color:var(--m)">${pl(g.v,'recherche')} · dernière le ${fdm(g.last)}</small></span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="fbPost('${jsq(g.de)}','${jsq(g.vers)}','tous',${g.v},'')">📣</button></div>`).join('')}</details>`:'')
+    +(LV.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">👀 Recherches de visiteurs non inscrits <span class="tag">${LV.length}</span></summary><div class="hint">On ne peut pas les prévenir : un Post FB est le seul moyen de les toucher.</div>${LV.map(g=>`<div class="meta"><span><b>${esc(g.de)} → ${esc(g.vers)}</b><br><small style="color:var(--m)">${pl(g.v,'recherche')} · dernière le ${fdm(g.last)}</small></span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="fbPostVis('${jsq(g.de)}','${jsq(g.vers)}')">📣</button></div>`).join('')}</details>`:'')
     +(V.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">⚠️ Alertes trop vagues <span class="tag">${V.length}</span></summary>${V.map(a=>`<div class="meta"><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${a.uid}','${jsq(a.prenom||'')}')"><b>${esc(a.prenom||'?')}</b></button> · ${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}</span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="ntVague('${a.uid}','${jsq(a.prenom||'')}','${jsq(a.de||'')}','${jsq(a.vers||'')}')">💬 Préciser</button></div>`).join('')}</details>`:''); }
 function selFiltered(){ const rows=openAdmin._rows?openAdmin._rows():[]; rows.forEach(u=>{ if(u.email && !u.blocked) mailSel.add(u.email); });
   toast(`${rows.length} membre${rows.length>1?'s':''} sélectionné${rows.length>1?'s':''} pour l'e-mail ✉️`); openAdmin._draw?.(); if(typeof drawMail==='function') drawMail(); document.getElementById('amail')?.scrollIntoView({behavior:'smooth'}); }
@@ -2834,7 +2849,7 @@ async function openHistory(uid,name){ const u=(openAdmin._data||[]).find(x=>x.ui
     { const G2=Object.values(openAdmin._nt||{}).map(g=>({g,m:g.M.find(x=>x.uid===uid)})).filter(x=>x.m);
       if(G2.length){ const c=G2[0].m.c;
         T2.push(G2.map(({g,m})=>`🔎 Cherche <b>${esc(g.de)} → ${esc(g.vers)}</b>${m.when.length?' · '+esc(m.when.join(', ')):''}${m.n?` · ${m.n} recherche${m.n>1?'s':''}, dernière le ${fdm(m.last)} à ${hm(new Date(m.last))}`:''}${m.al?' · 🔔 alerte':''} · aucun trajet`).join('<br>')
-          +`${c?`<br><small style="color:var(--g);font-weight:700">${c}</small>`:''}<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn small" style="width:auto;margin:0" onclick="ntWrite('${uid}','${nm}')">💬 ${c?'Lui réécrire':'Lui écrire'}</button><button class="btn small sec" style="width:auto;margin:0" onclick="fbPost('${jsq(G2[0].g.de)}','${jsq(G2[0].g.vers)}','tous',${Math.max(1,G2[0].g.M.length+G2[0].g.v)},'${jsq(G2[0].m.when[0]||'')}')">📣 Post FB</button></span>`); } }
+          +`${c?`<br><small style="color:var(--g);font-weight:700">${c}</small>`:''}<br><span style="display:inline-flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button class="btn small" style="width:auto;margin:0" onclick="ntWrite('${uid}','${nm}')">💬 ${c?'Lui réécrire':'Lui écrire'}</button><button class="btn small sec" style="width:auto;margin:0" onclick="fbPostReq('${jsq(G2[0].g.k)}')">📣 Post FB</button></span>`); } }
     if((A.trajets||[]).length&&u&&!(u.car_model||'').trim()) T2.push(`Véhicule non renseigné <button class="btn small" style="width:auto;margin:4px 0 0" onclick="qrCar('${uid}','${nm}')">💬 Le demander</button>`);
     if((A.trajets||[]).some(t=>dup(t)||new Date(t.depart).getHours()<5)) T2.push('Un trajet à une heure à vérifier (voir ci-dessous)');
     if(PUSH_OK&&!PUSH.has(uid)&&((A.trajets||[]).length||(A.alertes||[]).length||(A.reservations||[]).length)) T2.push(`Notifications coupées <button class="btn small sec" style="width:auto;margin:4px 0 0" onclick="openAdmThread('${uid}','${nm}','');setTimeout(()=>qrUse(0),80)">💬 Conseiller de les activer</button>`);

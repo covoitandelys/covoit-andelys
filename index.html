@@ -1708,7 +1708,8 @@ function fbPost(de,vers,creneau,n,quand){ de=de||'Les Andelys'; vers=vers||'n\'i
   fbImg({k:'need',de,vers,l1:quand||SLOT_FB[creneau]||'',n,t}); }
 // Post pour un trajet demandé par plusieurs membres : une ligne et un lien par demande (sans prénom)
 function fbPostReq(k){ const g=(openAdmin._nt||{})[k]; if(!g) return toast('Trajet introuvable'); const n=g.M.length, cap=t=>t?t.charAt(0).toUpperCase()+t.slice(1):'';
-  const R=g.M.map(m=>({w:cap((m.when.join(', ')||'').replace(/ · /g,' '))||'Date et heure à convenir',u:demUrl(m.D||{de:g.de,vers:g.vers,c:'tous',n:1})}));
+  const dayless=w=>!!w&&!/lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|jours/i.test(w);
+  const R=g.M.map(m=>{ const w=(m.when.join(', ')||'').replace(/ · /g,' '); return {w:dayless(w)?'N\'importe quel jour '+w:cap(w)||'N\'importe quand',u:demUrl(m.D||{de:g.de,vers:g.vers,c:'tous',n:1})}; });
   const t=`Bonjour à tous 👋\n\n🙏 ${n>1?'Ils ont':'Un voisin a'} besoin de vous !\n\n${n>1?n+' voisins cherchent':'Un voisin cherche'} un covoiturage 📍 ${g.de} → ${g.vers} :\n\n`
     +R.map(r=>`• ${r.w}\n👉 ${r.u}`).join('\n\n')
     +`\n\n🚗 Vous faites ${n>1?'l\'un de ces trajets ? Touchez son lien':'ce trajet ? Touchez le lien'} et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.\n\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`;

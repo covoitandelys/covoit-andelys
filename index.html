@@ -2055,7 +2055,7 @@ function mailGroup(){ const d=openAdmin._data||[], g=$('#mg')?.value||'custom';
 function drawMail(){ const el=$('#amail'); if(!el) return;
   el.innerHTML=`<details id="cdet" style="margin-top:6px"><summary id="csum" style="cursor:pointer;font-weight:700;padding:6px 0">👥 Choisir les membres</summary><div class="hint">Pour le public « ☑️ Membres cochés » des envois groupés.</div><input id="cq" placeholder="Rechercher un prénom ou un e-mail" oninput="drawComList()"><div class="chips" id="cfil" style="margin-top:8px"></div><div id="clist"></div></details>`; comSum(); drawComList(); loadBcLog(); }
 let TESTF={}; const isTest=uid=>!!TESTF[uid]?.t, tstat=uid=>TESTF[uid]?.s||null;
-async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=ATRIPS.filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
+async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; drawSeenStats(); if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=ATRIPS.filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
 const flagTag=uid=>(isTest(uid)?' <span class="tag" style="background:#ede9fe;color:#5b21b6">🧪 test</span>':'')+(tstat(uid)==='oui'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 testeur</span>':tstat(uid)==='invite'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 invité(e)</span>':'');
 let SEEN={}, PUSH=new Set(), PUSH_OK=false, UNCONF=new Set(); const SEEN_START=new Date('2026-12-02T12:00:00');
 const seenAt=uid=>SEEN[uid]?new Date(SEEN[uid]):null, isOnline=uid=>{ const d=seenAt(uid); return !!d&&Date.now()-d<5*6e4; }, seenDays=uid=>{ const d=seenAt(uid); return d?(Date.now()-d)/864e5:null; };
@@ -2064,7 +2064,7 @@ function alertSum(uid,n){ const L=(openAdmin._alerts||[]).filter(a=>a.uid===uid)
   return L.slice(0,2).map(a=>`🔔 ${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}${(w=>w?' · '+esc(w):'')(whenText(a.jour,a.jours,a.heure,a.creneau))}`).join('<br>')+(L.length>2?` <small>+${L.length-2}</small>`:''); }
 function seenTxt(uid){ const d=seenAt(uid); if(!d){ const u=(openAdmin._data||[]).find(x=>x.uid===uid); return u&&new Date(u.joined)>SEEN_START?'⚪ appli pas encore ouverte depuis l\'inscription':'⚪ pas revenu(e) depuis le 2 déc.'; } const m=(Date.now()-d)/6e4; if(m<5) return '<b style="color:#16a34a">🟢 en ligne</b>'; if(m<60) return `📱 appli ouverte il y a ${Math.max(5,Math.round(m))} min`;
   const days=Math.round((new Date().setHours(0,0,0,0)-new Date(d).setHours(0,0,0,0))/864e5); return '📱 appli ouverte '+(days===0?`aujourd'hui à ${hm(d)}`:days===1?`hier à ${hm(d)}`:`il y a ${days} j`); }
-function drawSeenStats(){ const el=$('#aseenst'); if(!el) return; const D=(openAdmin._data||[]), on=D.filter(u=>isOnline(u.uid)).length, t0=new Date().setHours(0,0,0,0), td=D.filter(u=>seenAt(u.uid)>=t0).length, wk=D.filter(u=>seenDays(u.uid)!==null&&seenDays(u.uid)<7).length;
+function drawSeenStats(){ const el=$('#aseenst'); if(!el) return; const D=(openAdmin._data||[]).filter(u=>u.uid!==user.id&&!isTest(u.uid)), on=D.filter(u=>isOnline(u.uid)).length, t0=new Date().setHours(0,0,0,0), td=D.filter(u=>seenAt(u.uid)>=t0).length, wk=D.filter(u=>seenDays(u.uid)!==null&&seenDays(u.uid)<7).length;
   el.innerHTML=`<div class="note" style="margin:4px 0 10px;text-align:center">🟢 <b>${on}</b> en ligne · <b>${td}</b> actif${td>1?'s':''} aujourd'hui · <b>${wk}</b> cette semaine${Date.now()-SEEN_START<7*864e5?'<br><small>Suivi depuis le 2 décembre : les chiffres se remplissent au fil des jours.</small>':''}</div>`; }
 let _seenK='';
 const uncTxt=uid=>UNCONF.has(uid)?' <span class="tag" style="background:#fef3c7;color:#92400e">⏳ e-mail non confirmé</span>':'';
@@ -3086,9 +3086,9 @@ async function loadDemand(){
   if(!demandCache.length){ el.innerHTML=''; return; }
   const W=new Set(demandCache.flatMap(d=>d.who||[])), total=W.size||demandCache.reduce((n,d)=>n+Number(d.n),0), nt=demandCache.length, op=window._openDem, all=window._demAll; window._openDem=0; window._demAll=0;
   const row=(d,i)=>`<div class="meta" style="flex-wrap:nowrap"><span style="flex:1;min-width:0"><b>${esc(d.D.de||'Partout')} ${d.D.r?'⇄':'→'} ${esc(d.D.vers||'Partout')}</b><br><small class="hint">${esc(demInfo(d.D))}</small></span><button class="btn small" style="flex:none;width:auto;margin:0" onclick="useDemand(${i})">Proposer</button></div>`;
-  el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px" ${op||all?'open':''}><summary><b>🙋 ${total} personne${total>1?'s':''} · ${nt} trajet${nt>1?'s':''} demandé${nt>1?'s':''}</b> · <span style="color:var(--g)">Voir</span></summary>
+  el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px" ${op||all?'open':''}><summary><b>🙋 ${total} personne${total>1?'s':''} · ${nt} demande${nt>1?'s':''}</b> · <span style="color:var(--g)">Voir</span></summary>
     <div class="hint">Publie l'un de ces trajets : ${total>1?'ils seront prévenus':'la personne sera prévenue'} aussitôt.</div>
-    ${demandCache.slice(0,all?60:5).map(row).join('')}${!all&&nt>5?`<button class="btn sec" style="margin-top:10px" onclick="window._demAll=1;loadDemand()">Voir les ${nt-5} autre${nt-5>1?'s':''} trajet${nt-5>1?'s':''}</button>`:''}</details>`;
+    ${demandCache.slice(0,all?60:5).map(row).join('')}${!all&&nt>5?`<button class="btn sec" style="margin-top:10px" onclick="window._demAll=1;loadDemand()">Voir les ${nt-5} autre${nt-5>1?'s':''} demande${nt-5>1?'s':''}</button>`:''}</details>`;
   if(op) el.scrollIntoView({behavior:'smooth',block:'start'});
 }
 

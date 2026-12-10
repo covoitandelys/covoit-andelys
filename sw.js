@@ -4,7 +4,11 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', () => {}); // nécessaire pour que l'appli soit installable (pas de cache : toujours la dernière version)
 
 // Quel écran ouvrir selon le titre de la notification (même règle que notif_go côté serveur)
-function goUrl(t){ t=String(t||'');
+function goUrl(t){ t=String(t||''); let m;
+  if(/^\s*☀️ À traiter|^\s*🌟/.test(t)) return './?go=admin';
+  if((m=/quelqu['’]un cherche (.+?) → (.+)$/i.exec(t))) return './?p=1&n=1&de='+encodeURIComponent(m[1].trim())+'&vers='+encodeURIComponent(m[2].trim());
+  if((m=/^\s*🔔 Nouveau : (.+?) → (.+)$/.exec(t))) return './?de='+encodeURIComponent(m[1].trim())+'&vers='+encodeURIComponent(m[2].trim());
+  if(/^\s*🔁 Ta série/.test(t)) return './?go=mestrajets';
   if(/relancer/i.test(t)) return './?admin=dem';
   if(/t['’]écrit/i.test(t)) return './?go=admin';
   if(/message|^\s*💬/i.test(t)) return /équipe/i.test(t)?'./?go=equipe':'./?go=msg';

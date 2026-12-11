@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-10c'; let _vChk=0;
+const APP_V='2026-12-11a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -600,7 +600,7 @@ const cardOpen = t => new Date(new Date(t.depart_at) - HOLD_DAYS*864e5);
 const isHeld = b => b.pay_state==='held' || b.pay_state==='problem';
 const payTodo = ()=>!me?.stripe_ready && !me?.paypal_me && me?.accepts_cash==null;
 const cardAmt = a=>Math.round((a*1.1+0.4)*100)/100;
-const payChoice = (b, d, amt, t) => { const sel=b.pay_method, btns=[], cls=k=>`btn small ${sel===k?'':'sec'}`, mark=k=>sel===k?' ✓':'';
+const payChoice = (b, d, amt, t) => { if(t?.is_test) d={...d,stripe_ready:false}; const sel=b.pay_method, btns=[], cls=k=>`btn small ${sel===k?'':'sec'}`, mark=k=>sel===k?' ✓':'';
   const later = t && cardOpen(t) > new Date();
   if(d.stripe_ready) btns.push(later ? `<button class="btn small sec" onclick="toast('Le paiement par carte sera possible à partir du ${cardOpen(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} (6 jours avant le départ)')">💳 Carte · ${eur(cardAmt(amt))} · dès le ${cardOpen(t).toLocaleDateString('fr-FR',{day:'numeric',month:'numeric'})}</button>` : `<button class="${cls('card')}" onclick="payCard('${b.id}',this)">💳 Carte · ${eur(cardAmt(amt))}${mark('card')}</button>`);
   if(d.accepts_cash!==false) btns.push(`<button class="${cls('cash')}" onclick="payCash('${b.id}',${amt},'${jsq(d.first_name||'au conducteur')}')">💶 Espèces · ${eur(amt)}${mark('cash')}</button>`);
@@ -635,7 +635,7 @@ function tripCard(t, actions, compact){
    ${t.meeting_point||t.meet_lat?`<div class="hint">📍 RDV : ${esc(t.meeting_point||'point sur la carte')}${mpTags(t.meeting_point)}${(t.meet_lat||t.meeting_point)?` · <a href="#" onclick="event.preventDefault();event.stopPropagation();gpsToggle(this,'inline')">🧭 Y aller</a><span style="display:none"> : ${gpsList(t).map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${n}</a>`).join(' · ')}</span>`:''}</div>`:''}
    ${arrHtml(t)}${offerBox(t.meeting_point)}${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}${compact?'</div>':''}${t._ret?`<div class="hint" style="color:var(--g);font-weight:700;margin-top:2px">↩️ Retour possible le même jour à ${t._ret}</div>`:''}
    <div class="hint" style="font-weight:700;color:${left>0?'var(--g)':'#b91c1c'}">${seatsText(left,t.seats)}</div>
-   <div class="meta"><div class="drv">${av(name, t.driver?.avatar_url)}<div>${esc(name)}${stars(t.driver)}${badge(t.driver)||''}${t.women_only?'<span class="tag t-w">Entre femmes</span>':''}${t.instant&&!t._er?'<span class="tag t-ok">⚡ Réservation immédiate</span>':''}${soonText(d)?`<span class="tag new">⏱ ${soonText(d)}</span>`:''}${t.driver?.created_at?`<br><small style="color:var(--m)">${sinceText(t.driver.created_at)}</small>`:''}</div></div>
+   <div class="meta"><div class="drv">${av(name, t.driver?.avatar_url)}<div>${esc(name)}${stars(t.driver)}${badge(t.driver)||''}${t.is_test?'<span class="tag" style="background:#ede9fe;color:#5b21b6">🧪 Trajet test</span>':''}${t.women_only?'<span class="tag t-w">Entre femmes</span>':''}${t.instant&&!t._er?'<span class="tag t-ok">⚡ Réservation immédiate</span>':''}${soonText(d)?`<span class="tag new">⏱ ${soonText(d)}</span>`:''}${t.driver?.created_at?`<br><small style="color:var(--m)">${sinceText(t.driver.created_at)}</small>`:''}</div></div>
    <div class="acts">${actions ?? (d<new Date()?'<span class="tag" style="background:#e5e7eb;color:#374151;font-size:13px">🕒 Parti</span>':left>0?`<button class="btn small" onclick="openTrip('${t.id}')">${t._er?'Demander':'Réserver'}</button>`:'<span style="color:var(--m)">Complet</span>')}</div></div></div>`;
 }
 
@@ -722,7 +722,7 @@ async function render(){
   if (tab==='offer'){
     if (!user) return needLogin(v, 'proposer un trajet');
     meetPick=null;
-    v.innerHTML = `<div id="demand"></div><div class="card" style="padding-bottom:6px"><h3>Proposer un trajet</h3>
+    v.innerHTML = `<div id="demand"></div><div class="card" style="padding-bottom:6px"><h3>Proposer un trajet</h3>${me?.is_test?'<div class="note" style="background:#ede9fe;color:#5b21b6">🧪 <b>Compte test</b> : tes trajets seront visibles seulement par les comptes test. Les vrais membres ne les verront pas.</div>':''}
      <div id="ohab"></div>
      <label>📍 Départ</label>${placeInput('of','Les Andelys')}
      <div id="opart"></div>
@@ -1051,12 +1051,12 @@ function openTrip(id){
     <div id="drev"></div>
     ${t._ret?`<div class="hint" style="color:var(--g);font-weight:700">↩️ Retour possible le même jour à ${t._ret} avec ${esc(t.driver?.first_name||'ce conducteur')} : réserve-le aussi dans la liste.</div>`:''}
     ${t.driver?.verified?'':`<label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:14px;margin-top:10px;background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px"><input type="checkbox" id="back" style="width:22px;height:22px;flex:none;margin-top:1px"> <span>⚠️ ${ACK_TXT}</span></label>`}
-    ${t.women_only&&me?.sex==='M'?`<div class="note warn">♀ <b>Trajet réservé aux femmes.</b> Seules les femmes peuvent le réserver.</div>`:`${t.women_only&&me&&me.sex!=='F'?'<div class="note">♀ <b>Trajet réservé aux femmes</b> : ta demande sera validée par la conductrice.</div>':''}${t._er?`<button class="btn" id="bgo" onclick="bookEnroute('${id}')">↪️ Demander à être pris en chemin</button>`:`<button class="btn" id="bgo" onclick="book('${id}')">${t.instant?'⚡ Réserver':'Demander une place'}</button>`}`}<button class="btn sec" onclick="shareTrip('${id}')">🔗 Partager ce trajet</button><button class="btn sec" onclick="closeSheet()">Fermer</button>`}`);
+    ${t.is_test?'<div class="note" style="background:#ede9fe;color:#5b21b6">🧪 <b>Trajet test</b> : visible seulement par les comptes test. Pas de paiement par carte.</div>':''}${me?.is_test&&!me?.is_admin&&!t.is_test?`<div class="note warn">🧪 <b>Compte test</b> : tu peux réserver uniquement les trajets test.</div>`:t.women_only&&me?.sex==='M'?`<div class="note warn">♀ <b>Trajet réservé aux femmes.</b> Seules les femmes peuvent le réserver.</div>`:`${t.women_only&&me&&me.sex!=='F'?'<div class="note">♀ <b>Trajet réservé aux femmes</b> : ta demande sera validée par la conductrice.</div>':''}${t._er?`<button class="btn" id="bgo" onclick="bookEnroute('${id}')">↪️ Demander à être pris en chemin</button>`:`<button class="btn" id="bgo" onclick="book('${id}')">${t.instant?'⚡ Réserver':'Demander une place'}</button>`}`}<button class="btn sec" onclick="shareTrip('${id}')">🔗 Partager ce trajet</button><button class="btn sec" onclick="closeSheet()">Fermer</button>`}`);
   if(t.meet_lat) showMeetMap('tmap', t);
   sb.rpc('driver_stats',{d:t.driver_id}).then(({data})=>{ const el=$('#dstats'); if(!el||!data) return;
     el.textContent=`${sinceText(data.since||t.driver?.created_at)} · ${data.trips} trajet${data.trips>1?'s':''} effectué${data.trips>1?'s':''} · ${data.passengers} passager${data.passengers>1?'s':''}`; });
   if(guest) return;
-  const tot=()=>$('#btot').innerHTML=`Total : <b>${eur((t._er?t._er.unit:t.price)*$('#bn').value)}</b>, à régler au conducteur.<br>${payText(t.driver||{})}${t.instant&&!t._er?'':'<br>Le conducteur doit accepter ta demande.'}`;
+  const tot=()=>$('#btot').innerHTML=`Total : <b>${eur((t._er?t._er.unit:t.price)*$('#bn').value)}</b>, à régler au conducteur.<br>${payText(t.is_test?{...(t.driver||{}),stripe_ready:false}:(t.driver||{}))}${t.instant&&!t._er?'':'<br>Le conducteur doit accepter ta demande.'}`;
   const kids=()=>{const n=+$('#bn').value, k=$('#bk'), cur=Math.min(+k.value||0,n-1);
     k.innerHTML=Array.from({length:n},(_,i)=>`<option value="${i}" ${i===cur?'selected':''}>${i?i+' enfant'+(i>1?'s':''):'Aucun'}</option>`).join('');
     $('#bkh').style.display=cur?'':'none';};
@@ -1720,9 +1720,9 @@ async function loadAdminPay(){ const el=$('#apay'); if(!el) return; const {data,
      <br><small>Passager <button class="link" style="font-size:inherit" onclick="openHistory('${x.puid}','${jsq(x.passager||'')}')">${esc(x.passager||'?')}</button> → conducteur <button class="link" style="font-size:inherit" onclick="openHistory('${x.duid}','${jsq(x.conducteur||'')}')">${esc(x.conducteur||'?')}</button>${x.expire?` · garantie jusqu'au ${new Date(x.expire).toLocaleDateString('fr-FR')}`:''}</small>
      ${x.etat==='problem'?`<br><span class="tag" style="background:#fee2e2;color:#b91c1c">🚩 Signalement : à toi de décider</span><div class="row" style="margin-top:6px"><button class="btn small" onclick="adminPay('${x.id}','admin_capture',this)">Encaisser (conducteur payé)</button><button class="btn small sec" onclick="adminPay('${x.id}','admin_release',this)">Libérer (passager ne paie rien)</button></div>`:`<br><span class="tag t-ok">💳 Garanti</span> <small>encaissement automatique 12 h après le départ</small>`}</div>`).join(''); }
 async function adminPay(id, action, btn){ btn.disabled=true; try{ const r=await callFn({action, booking_id:id}); toast(r.state==='paid'?'Paiement encaissé ✅':r.state==='released'?'Paiement libéré ✅':'Déjà traité'); loadAdminPay(); }catch(e){ btn.disabled=false; toast(e.message); } }
-let ATRIPS=[], ATPER='7';
+let ATRIPS=[], ATALL=[], ATPER='7';
 async function loadAdminTrips(){ const el=$('#atrips'); if(!el) return; const {data,error}=await sb.rpc('admin_trips');
-  if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } ATRIPS=(data||[]).filter(t=>!isTest(t.duid)); drawAdminTrips(); const w=$('#awk'); if(w) w.textContent=ATRIPS.filter(t=>new Date(t.depart_at||t.depart)<Date.now()+7*864e5).length; }
+  if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } ATALL=data||[]; ATRIPS=ATALL.filter(t=>!isTest(t.duid)); drawAdminTrips(); const w=$('#awk'); if(w) w.textContent=ATRIPS.filter(t=>new Date(t.depart_at||t.depart)<Date.now()+7*864e5).length; }
 function drawAdminTrips(){ const el=$('#atrips'); if(!el) return; const d0=new Date(); d0.setHours(0,0,0,0);
   const D=openAdmin._dem||{at:[],av:[]}, dep=t=>new Date(t.depart_at||t.depart), HM=x=>hm(new Date(x));
   const lim={today:new Date(+d0+864e5), '7':new Date(+d0+8*864e5), all:new Date(+d0+61*864e5), warn:new Date(+d0+61*864e5)}[ATPER];
@@ -1751,7 +1751,8 @@ function drawAdminTrips(){ const el=$('#atrips'); if(!el) return; const d0=new D
   const top=(D.at||[]).length?`<details open style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0;color:#9a3412">⏳ Demandes en attente du conducteur <span class="tag">${D.at.length}</span></summary>${D.atHtml||''}</details>`:'';
   const resv=(D.av||[]).length?`<details style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">✅ Réservations à venir <span class="tag">${D.av.length}</span></summary>${D.avHtml||''}</details>`:'';
   el.innerHTML=top+resv+`<div class="chips">${[['today','Aujourd\'hui'],['7','7 jours'],['all','Tout'],['warn','⚠️ À surveiller']].map(([k,l])=>`<button class="chip ${k===ATPER?'on':''}" onclick="ATPER='${k}';drawAdminTrips()">${l}</button>`).join('')}</div><div class="hint">${rows.length} trajet${rows.length>1?'s':''} · 🟠 demande en attente · ✅ passager réservé · 🚗 ? véhicule manquant</div>`
-    +(rows.length?sec('Aujourd\'hui · '+dayLab(new Date(d0)),A.map(line).join(''),A.length)+sec('Demain · '+dayLab(new Date(d1)),B.map(line).join(''),B.length)+days()+(reg.length?`<div style="margin:18px 0 6px;padding:9px 12px;border-radius:12px;background:#fff7ed;border-left:5px solid #f59e0b;display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🔁 Trajets réguliers</b><span class="tag">${reg.length}</span></div><div class="hint">Les jours et le nombre de dates sont indiqués sur chaque trajet.</div>`+reg.map(series).join(''):''):`<div class="hint">${ATPER==='warn'?'Rien à surveiller ✅':'Aucun trajet sur cette période.'}</div>`); }
+    +(rows.length?sec('Aujourd\'hui · '+dayLab(new Date(d0)),A.map(line).join(''),A.length)+sec('Demain · '+dayLab(new Date(d1)),B.map(line).join(''),B.length)+days()+(reg.length?`<div style="margin:18px 0 6px;padding:9px 12px;border-radius:12px;background:#fff7ed;border-left:5px solid #f59e0b;display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🔁 Trajets réguliers</b><span class="tag">${reg.length}</span></div><div class="hint">Les jours et le nombre de dates sont indiqués sur chaque trajet.</div>`+reg.map(series).join(''):''):`<div class="hint">${ATPER==='warn'?'Rien à surveiller ✅':'Aucun trajet sur cette période.'}</div>`)
+    +(()=>{ const T=ATALL.filter(t=>isTest(t.duid)&&dep(t)>=d0).sort((a,b)=>dep(a)-dep(b)); return T.length?`<details style="margin:18px 0 6px"><summary style="cursor:pointer;font-weight:700;padding:6px 0;color:#5b21b6">🧪 Trajets test <span class="tag">${T.length}</span></summary><div class="hint">Visibles seulement par les comptes test et toi. Ils ne préviennent jamais les vrais membres.</div>${T.map(t=>series([t])).join('')}</details>`:''; })(); }
 const SLOT={matin:'matin',midi:'midi',soir:'soir',tous:'toute la journée'};
 const SLOT_FB={matin:'le matin',midi:'le midi',soir:'le soir',tous:''};
 function fbPost(de,vers,creneau,n,quand){ de=de||'Les Andelys'; vers=vers||'n\'importe où';
@@ -2110,7 +2111,7 @@ function drawMail(){ const el=$('#amail'); if(!el) return;
 let BDG={v:{},d:{}};
 async function loadBadgeDates(){ const {data,error}=await sb.rpc('admin_badge_dates'); if(error) return; BDG={v:data?.v||{},d:data?.d||{}}; openAdmin._draw?.(); }
 let TESTF={}; const isTest=uid=>!!TESTF[uid]?.t, tstat=uid=>TESTF[uid]?.s||null;
-async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; drawSeenStats(); if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=ATRIPS.filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
+async function loadFlags(){ const {data,error}=await sb.rpc('admin_flags'); if(error) return; TESTF=data||{}; drawSeenStats(); if(typeof ATRIPS!=='undefined'&&ATRIPS){ ATRIPS=(ATALL.length?ATALL:ATRIPS).filter(t=>!isTest(t.duid)); drawAdminTrips(); } openAdmin._drawFil?.(); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
 const flagTag=uid=>(isTest(uid)?' <span class="tag" style="background:#ede9fe;color:#5b21b6">🧪 test</span>':'')+(tstat(uid)==='oui'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 testeur</span>':tstat(uid)==='invite'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 invité(e)</span>':'');
 let SEEN={}, PUSH=new Set(), PUSH_OK=false, UNCONF=new Set(); const SEEN_START=new Date('2026-12-02T12:00:00');
 const seenAt=uid=>SEEN[uid]?new Date(SEEN[uid]):null, isOnline=uid=>{ const d=seenAt(uid); return !!d&&Date.now()-d<5*6e4; }, seenDays=uid=>{ const d=seenAt(uid); return d?(Date.now()-d)/864e5:null; };
@@ -2124,7 +2125,7 @@ function drawSeenStats(){ const el=$('#aseenst'); if(!el) return; const D=(openA
 let _seenK='';
 const uncTxt=uid=>UNCONF.has(uid)?' <span class="tag" style="background:#fef3c7;color:#92400e">⏳ e-mail non confirmé</span>':'';
 async function setTestAcc(uid,on,btn){ btn.disabled=true; const {error}=await sb.rpc('admin_set_test',{p_user:uid,p_on:on}); btn.disabled=false; if(error) return toast(errMsg(error));
-  TESTF[uid]={...(TESTF[uid]||{}),t:on}; toast(on?'🧪 Compte test : exclu des statistiques, envois groupés, posts et e-mail de 8 h':'Ce compte redevient un membre normal'); btn.textContent=on?'🧪 Ce n\'est plus un compte test':'🧪 Compte test'; btn.setAttribute('onclick',`setTestAcc('${uid}',${!on},this)`); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
+  TESTF[uid]={...(TESTF[uid]||{}),t:on}; toast(on?'🧪 Compte test : ses trajets sont invisibles pour les membres, il ne réserve que des trajets test, et il est exclu des statistiques, envois groupés, posts et e-mail de 8 h':'Ce compte redevient un membre normal'); btn.textContent=on?'🧪 Ce n\'est plus un compte test':'🧪 Compte test'; btn.setAttribute('onclick',`setTestAcc('${uid}',${!on},this)`); openAdmin._draw?.(); drawTeamAdmin(); drawNoTrip(); }
 async function testerSet(uid,st,btn){ if(btn) btn.disabled=true; const {error}=await sb.rpc('admin_tester_set',{p_user:uid,p_status:st}); if(btn) btn.disabled=false; if(error) return toast(errMsg(error));
   TESTF[uid]={...(TESTF[uid]||{}),s:st}; if(!st) toast('Retiré des testeurs'); openAdmin._draw?.(); drawTeamAdmin(); }
 const TESTER_INV=n=>`Salut ${n} 👋

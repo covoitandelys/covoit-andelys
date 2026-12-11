@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-11a'; let _vChk=0;
+const APP_V='2026-12-11b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1635,14 +1635,25 @@ async function reviewVerif(uid,ok,btn){
   const u=(openAdmin._data||[]).find(x=>x.uid===uid); if(ok){ if(u){u.verified=true;u.verified_until=until;} if(uid===user.id){me.verified=true;me.verified_until=until;} }
   toast(ok?'Membre vérifié ✅ Documents supprimés':redo.length?'Document à refaire demandé ✅ Les autres sont gardés':'Demande refusée, documents supprimés'); loadVerifQueue(); $('#aq')?.oninput?.();
 }
-const ADM_TABS=[['home','📈','Accueil'],['msg','💬','Messages'],['members','👥','Membres'],['trips','🚗','Trajets'],['nt','🙋','Sans trajet'],['part','🤝','Partenaires'],['dem','🔎','Recherches'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes']];
+const ADM_TABS=[['home','📈','Accueil'],['msg','💬','Messages'],['members','👥','Membres'],['trips','🚗','Trajets'],['nt','🙋','Sans trajet'],['part','🤝','Partenaires'],['dem','🔎','Recherches'],['badges','✓','Badges'],['pay','💳','Paiements'],['rep','🚩','Signalements'],['com','📧','Communication'],['grp','📣','Groupes'],['auto','⚙️','Envois auto']];
 const ADM_MAIN=['home','msg','members','trips','nt'];
 function admMore(open){ const r=$('#admt2'); if(!r) return; r.style.display=(open??r.style.display==='none')?'flex':'none'; $('#admmore')?.classList.toggle('on',r.style.display==='flex'); }
 function admBadges(){ const c=openAdmin._cnt||{}, B={...c,trips:c.dem,dem:c.match}; let more=0;
   ADM_TABS.forEach(([k])=>{ const n=B[k]||0, el=$('#admn-'+k); if(el){ el.textContent=n||''; el.style.display=n?'inline-block':'none'; } if(!ADM_MAIN.includes(k)) more+=n; });
   const m=$('#admn-more'); if(m){ m.textContent=more||''; m.style.display=more?'inline-block':'none'; } }
-function admTab(k){ openAdmin._tab=k; admMore(!ADM_MAIN.includes(k)); setTimeout(()=>{ updateSelBar(); if(k==='com') drawComList(); },0); document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
+function admTab(k){ openAdmin._tab=k; admMore(!ADM_MAIN.includes(k)); setTimeout(()=>{ updateSelBar(); if(k==='com') drawComList(); if(k==='auto') loadSwitches(); },0); document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
   document.querySelectorAll('#adm .admt button').forEach(b=>b.classList.toggle('on',b.dataset.t===k)); $('#admmore')?.classList.toggle('on',!ADM_MAIN.includes(k)); const c=$('#adm .admc'); if(c) c.scrollTop=0; }
+const SWITCHES=[['ping_drivers','🙋 Prévenir les conducteurs','Quand quelqu\'un cherche un trajet qu\'ils ont déjà fait (1 message par semaine et par trajet au maximum).'],
+  ['ping_searchers','🔔 Prévenir ceux qui ont cherché','Quand un trajet qu\'ils ont cherché ces 14 derniers jours est publié.'],
+  ['serie','🔁 Rappel de fin de série','La veille du dernier trajet d\'une série, vers 18 h, pour que le conducteur republie.'],
+  ['bulles','💬 Bulles automatiques','Bienvenue, nouveau vérifié, réservations, trajets… Tes bulles à toi partent toujours.'],
+  ['mail_non_lu','📧 Mail pour toi : message non lu','Quand un message d\'un membre n\'est pas lu depuis 1 h.'],
+  ['resume','☀️ Résumé « À traiter » du matin','Chaque matin à 8 h.']];
+let SW={};
+async function loadSwitches(){ const el=$('#aauto'); if(!el) return; const {data,error}=await sb.rpc('admin_switches'); if(error){ el.innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; } SW=data||{}; drawSwitches(); }
+function drawSwitches(){ const el=$('#aauto'); if(!el) return;
+  el.innerHTML=SWITCHES.map(([k,t,d])=>{ const on=SW[k]!==false; return `<label class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;padding:12px;margin:8px 0;cursor:pointer;${on?'':'background:#fef2f2'}"><span><b>${t}</b><br><small class="hint">${d}</small>${on?'':'<br><small style="color:#b91c1c;font-weight:700">⏸ Coupé</small>'}</span><span style="position:relative;flex:0 0 52px;height:30px"><input type="checkbox" ${on?'checked':''} onchange="setSwitch('${k}',this.checked,this)" style="position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer"><span style="position:absolute;inset:0;border-radius:30px;background:${on?'var(--g)':'#cbd5e1'};pointer-events:none"></span><span style="position:absolute;top:3px;left:${on?'25px':'3px'};width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;pointer-events:none"></span></span></label>`; }).join(''); }
+async function setSwitch(k,on,inp){ inp.disabled=true; const {error}=await sb.rpc('admin_switch_set',{p_k:k,p_on:on}); inp.disabled=false; if(error){ inp.checked=!on; return toast(errMsg(error)); } SW[k]=on; drawSwitches(); toast(on?'✅ Rallumé':'⏸ Coupé : plus rien ne part tant que tu ne le rallumes pas'); }
 function closeAdmin(){ const A=$('#adm'); if(A) A.style.display='none'; document.body.style.overflow=''; closeSheet(); }
 function admCount(k,n){ openAdmin._cnt={...(openAdmin._cnt||{}),[k]:n}; admBadges(); drawTodo(); }
 function drawTodo(){ const el=$('#atodo'); if(!el) return; const c=openAdmin._cnt||{};
@@ -1673,6 +1684,7 @@ async function openAdmin(refresh){
      <section data-t="rep"><h3>🚩 Signalements</h3><div id="rqueue"><div class="hint">Chargement…</div></div></section>
      <section data-t="part"><h3>📩 Demandes reçues</h3><div id="apreq"><div class="hint">Chargement…</div></div><h3 style="margin-top:16px">📍 Partenaires et points de rendez-vous</h3><div id="amp"><div class="hint">Chargement…</div></div></section>
      <section data-t="grp"><h3>📣 Groupes Facebook</h3><div id="agrp"><div class="hint">Chargement…</div></div></section>
+     <section data-t="auto"><h3>⚙️ Envois automatiques</h3><div class="hint">Coupe un envoi s'il part de travers, rallume-le quand c'est réglé. Tout est allumé par défaut. Les messages dont les membres ont besoin (réservations, rappels avant le trajet, alertes) ne se coupent pas.</div><div id="aauto"><div class="hint">Chargement…</div></div></section>
      <section data-t="com"><h3>📢 Communication</h3><div class="hint" style="margin-top:-4px"><b>En cours</b></div><div id="aann"><div class="hint">Chargement…</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0"><button class="btn" style="margin:0" onclick="annForm()">📢 Nouvelle annonce</button><button class="btn" style="margin:0" onclick="admBubble()">💬 Nouvelle bulle</button><button class="btn sec" style="margin:0" onclick="bcastForm('tchat')">💬 Message groupé (tchat)</button><button class="btn sec" style="margin:0" onclick="bcastForm('mail')">✉️ E-mail groupé</button></div>
       <div class="hint">📢 <b>Annonce</b> : bandeau en haut de l'appli · 💬 <b>Bulle</b> : petit message en bas, vu une fois par chaque membre pendant 7 jours · 💬 <b>Tchat</b> : dans la conversation de chacun (notification ou e-mail, il peut te répondre) · ✉️ <b>E-mail</b> : par contact@covoit-andelys.fr</div>

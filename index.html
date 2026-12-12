@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-11b'; let _vChk=0;
+const APP_V='2026-12-12a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -434,7 +434,13 @@ async function schedAdd(o){ const {error}=await sb.rpc('admin_sched_add',{p_kind
   if(error){ toast(errMsg(error)); return false; } toast(`🕒 Programmé pour ${whenFr(o.at)}`); loadSched(); return true; }
 let SCHL=[];
 const LK_FEED={chercher:'Rechercher un trajet →',proposer:'Proposer un trajet →',alerte:'Créer une alerte →',badge:'Obtenir mon badge →',inviter:'Inviter un ami →',notifs:'Activer les notifications →'};
-async function loadSched(){ const el=$('#schl'); if(!el) return; const {data,error}=await sb.rpc('admin_sched_list'); if(error){ el.innerHTML='<div class="hint">Disponible après la mise à jour SQL (maj81).</div>'; return; }
+const FKIND={admin:'✏️ Ta bulle',membre:'👋 Bienvenue (auto)',palier:'🎉 Palier (auto)',resa:'✅ Réservation (auto)',trajet:'🚗 Trajet (auto)',imminent:'⏰ Départ imminent (auto)',badge:'✓ Badge (auto)',verifie:'✓ Vérifié (auto)'};
+async function loadFeedLive(){ const el=$('#fll'); if(!el) return; const {data,error}=await sb.rpc('admin_feed_live'); if(error){ el.innerHTML='<div class="hint">Disponible après la mise à jour SQL (maj87).</div>'; return; }
+  const L=data||[], fd=d=>new Date(d).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).replace(':','h');
+  if($('#fln')) $('#fln').innerHTML=L.length?`<span class="tag">${L.length}</span>`:'';
+  el.innerHTML=L.length?L.map(f=>`<div class="meta" style="display:block;margin-bottom:6px"><small style="color:var(--g);font-weight:700">${FKIND[f.kind]||esc(f.kind)}</small><br><b>${esc(f.title)}</b>${f.body?`<br><small>${esc(f.body)}</small>`:''}<br><small class="hint">Depuis ${fd(f.created_at)} · jusqu'à ${fd(f.ends_at)}</small><div style="text-align:right;margin-top:4px"><button class="btn small sec" style="width:auto;margin:0" onclick="feedStop(${f.id},this)">⏹ Arrêter</button></div></div>`).join(''):'<div class="hint">Aucune bulle visible en ce moment.</div>'; }
+async function feedStop(id,b){ if(b&&!b.dataset.ok){ b.dataset.ok=1; b.textContent='Confirmer l\'arrêt ?'; return; } const {error}=await sb.rpc('admin_feed_stop',{p_id:id}); if(error) return toast(errMsg(error)); toast('⏹ Bulle arrêtée : elle ne s\'affiche plus'); loadFeedLive(); }
+async function loadSched(){ loadFeedLive(); const el=$('#schl'); if(!el) return; const {data,error}=await sb.rpc('admin_sched_list'); if(error){ el.innerHTML='<div class="hint">Disponible après la mise à jour SQL (maj81).</div>'; return; }
   SCHL=data||[]; const pv=SCHL.filter(x=>x.status==='prevu'); const sm=$('#schn'); if(sm) sm.textContent=pv.length?`(${pv.length})`:'';
   const K={tchat:'💬 Tchat',mail:'✉️ E-mail',bulle:'🫧 Bulle'}, ST={envoye:'✅ envoyé',annule:'✖ annulé',erreur:'⚠️ erreur',envoi:'⏳ en cours'};
   el.innerHTML=SCHL.map(x=>{ const who=x.kind==='bulle'?'tous les membres':(x.uids?.length===1?esc(x.prenom||'1 membre'):`${x.uids?.length||0} membres${x.audience?' · '+esc(x.audience):''}`);
@@ -1688,6 +1694,7 @@ async function openAdmin(refresh){
      <section data-t="com"><h3>📢 Communication</h3><div class="hint" style="margin-top:-4px"><b>En cours</b></div><div id="aann"><div class="hint">Chargement…</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0"><button class="btn" style="margin:0" onclick="annForm()">📢 Nouvelle annonce</button><button class="btn" style="margin:0" onclick="admBubble()">💬 Nouvelle bulle</button><button class="btn sec" style="margin:0" onclick="bcastForm('tchat')">💬 Message groupé (tchat)</button><button class="btn sec" style="margin:0" onclick="bcastForm('mail')">✉️ E-mail groupé</button></div>
       <div class="hint">📢 <b>Annonce</b> : bandeau en haut de l'appli · 💬 <b>Bulle</b> : petit message en bas, vu une fois par chaque membre pendant 7 jours · 💬 <b>Tchat</b> : dans la conversation de chacun (notification ou e-mail, il peut te répondre) · ✉️ <b>E-mail</b> : par contact@covoit-andelys.fr</div>
+      <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:700;padding:6px 0">💬 Bulles en cours <span id="fln"></span></summary><div class="hint" style="margin:0 0 6px">Chaque membre voit une bulle une seule fois, 3 au maximum à chaque ouverture de l'appli.</div><div id="fll"><div class="hint">Chargement…</div></div></details>
       <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:700;padding:6px 0">🕒 Envois programmés <span id="schn"></span></summary><div id="schl"><div class="hint">Chargement…</div></div></details>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">🕘 Derniers envois groupés</summary><div id="bclog"><div class="hint">Chargement…</div></div></details>
       <div id="amail"></div></section>
@@ -2410,7 +2417,7 @@ async function loadFeed(){
   if(!feedOn() || document.hidden) return;
   let last=0, seen=[]; try{ last=+(localStorage.getItem('covoit_feed_last')||0); seen=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); }catch(e){}
   const since=new Date(Date.now()-7*864e5).toISOString();
-  const {data}=await sb.from('community_feed').select('*').gt('created_at',since).order('id',{ascending:false}).limit(40);
+  const {data}=await sb.from('community_feed').select('*').gt('created_at',since).is('stopped_at',null).order('id',{ascending:false}).limit(40);
   if(!data?.length) return; const S=new Set(seen), age=f=>Date.now()-new Date(f.created_at);
   const fresh=data.filter(f=>f.id>last||!last).filter(f=>!S.has(f.id)&&!FEEDQ.some(q=>q.id===f.id)).filter(f=>!user||f.actor!==user.id)
     .filter(f=>f.kind==='imminent'?age(f)<30*6e4:['admin','badge','verifie'].includes(f.kind)?true:age(f)<2*864e5);

@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-12a'; let _vChk=0;
+const APP_V='2026-12-12b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2420,7 +2420,8 @@ async function loadFeed(){
   const {data}=await sb.from('community_feed').select('*').gt('created_at',since).is('stopped_at',null).order('id',{ascending:false}).limit(40);
   if(!data?.length) return; const S=new Set(seen), age=f=>Date.now()-new Date(f.created_at);
   const fresh=data.filter(f=>f.id>last||!last).filter(f=>!S.has(f.id)&&!FEEDQ.some(q=>q.id===f.id)).filter(f=>!user||f.actor!==user.id)
-    .filter(f=>f.kind==='imminent'?age(f)<30*6e4:['admin','badge','verifie'].includes(f.kind)?true:age(f)<2*864e5);
+    .filter(f=>f.kind==='imminent'?age(f)<30*6e4:['admin','badge','verifie','palier'].includes(f.kind)?true:age(f)<2*864e5);
+  const RK={imminent:0,palier:1,admin:2,verifie:3,badge:3}; fresh.sort((x,y)=>(RK[x.kind]??4)-(RK[y.kind]??4)||y.id-x.id);
   FEEDQ.push(...fresh.slice(0,3)); showFeed(); }
 function feedSeen(id){ try{ const a=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); if(!a.includes(id)) a.push(id); localStorage.setItem('covoit_feed_seen',JSON.stringify(a.slice(-150))); }catch(e){} }
 function showFeed(){

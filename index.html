@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-13d'; let _vChk=0;
+const APP_V='2026-12-13e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1879,10 +1879,29 @@ async function fbShareG(id){ const g=(GRP||[]).find(x=>x.id===id); if(!g) return
   if(error) return toast(errMsg(error)); toast('Texte copié 📋 Colle-le dans la publication'); await loadGroups(true); refreshFbg(); }
 function refreshFbg(){ const a=window._fbArgs; if(a) fbGroupsBlock(...a); if($('#agrp')) drawGroupsTab(); }
 async function grpRefused(id,btn){ if(btn) btn.disabled=true; const {error}=await sb.rpc('admin_group_refused',{p_id:id}); if(error) return toast(errMsg(error)); toast('Noté : groupe passé en 🚫 Refusé'); await loadGroups(true); refreshFbg(); }
+
+// ===== Version Instagram + commentaire (posts de l'appli) =====
+const IG_TAGS='#LesAndelys #Vernon #Gaillon #Eure #Normandie #covoiturage #entraide';
+function igCaption(t){ let L=String(t||'').replace(/Touchez son lien et publiez-le/g,'Publiez-le').replace(/Touchez son lien : le départ et l'arrivée sont déjà remplis, il ne reste qu'à choisir le jour et l'heure\. /g,'')
+    .replace(/Touchez son lien/g,'Passez par le lien dans la bio').replace(/ ?Inscription gratuite\./g,'').split('\n')
+    .filter(l=>!/https?:\/\//.test(l)&&!/^#/.test(l.trim())&&!/^🔁 Partagez dans vos groupes/.test(l.trim())&&l.trim()!=="L'équipe Covoit' Andelys");
+  const foot=`\n\n👉 Inscription gratuite : lien dans la bio\n🔁 Partagez autour de vous, quelqu'un fait peut-être l'un de ces trajets !\n\nL'équipe Covoit' Andelys\n${IG_TAGS}`;
+  const build=(x,cut)=>{ const y=[...x]; if(cut){ const k=y.map(l=>l.trim().startsWith('•')).lastIndexOf(true); y.splice(k+1,0,"• … et d'autres dans l'appli"); } return y.join('\n').replace(/\n{3,}/g,'\n\n').trim()+foot; };
+  let out=build(L,false), cut=false;
+  while(out.length>2200){ const k=L.map(l=>l.trim().startsWith('•')).lastIndexOf(true); if(k<0) break; L.splice(k,1); cut=true; out=build(L,true); }
+  return out; }
+const CM={
+  sun:"💚 Derrière chaque demande, il y a un voisin : quelqu'un qui doit aller travailler, à un rendez-vous médical ou prendre son train, et qui n'a pas toujours de solution.\n\nCovoit' Andelys, c'est vous qui le faites vivre : plus on est nombreux, plus il y a de trajets, et plus personne ne reste sur le bord de la route 🚗\n\nUn partage ne prend que 2 secondes, et il peut changer la semaine de quelqu'un. Merci à tous 🙏",
+  needs:"💚 Derrière cette demande, il y a un voisin qui n'a pas toujours de solution pour se déplacer.\n\nVous faites ce trajet ? Proposez-le et partagez vos frais d'essence. Vous ne conduisez pas ? Un simple partage peut suffire à trouver le bon conducteur 🚗\n\nMerci à tous 🙏",
+  srch:"🚗 Vous faites déjà l'un de ces trajets pour aller au travail ou faire vos courses ? Vous avez peut-être une place libre à côté de vous…\n\nEn la proposant, vous rendez service à un voisin qui n'a pas de solution, et vous partagez vos frais d'essence. Tout le monde y gagne 💚\n\nVous ne conduisez pas ? Un simple partage peut suffire à trouver le bon conducteur. Merci à tous 🙏",
+  trips:"🚗 Ces conducteurs font déjà la route : il reste une place à côté d'eux !\n\nRéserver, c'est voyager à petit prix, sans attendre le bus, et rendre le trajet plus sympa 💚\n\nVous n'en avez pas besoin ? Partagez ce post : un voisin ou un collègue cherche peut-être justement ce trajet. Merci à tous 🙏"};
+async function igCopy(){ const t=igCaption(window._fb?.o?.t); try{ await navigator.clipboard.writeText(t); toast('📸 Légende Instagram copiée ('+t.length+'/2200)'); }catch(e){ toast('Copie impossible'); } }
+async function cmCopy(){ const t=CM[window._fb?.ck]||CM.sun; try{ await navigator.clipboard.writeText(t); toast('💬 Commentaire copié : colle-le sous ton post'); }catch(e){ toast('Copie impossible'); } }
+const IGBTN=`<button class="btn sec" onclick="igCopy()">📸 Copier la légende Instagram</button><button class="btn sec" onclick="cmCopy()">💬 Copier le commentaire</button><div class="hint">Instagram : publie la ou les images, puis colle la légende (sans liens, avec « lien dans la bio »). Le commentaire se colle sous ton post, sur Facebook comme sur Instagram.</div>`;
 function fbImg(o){
-  const cv=fbDraw(o); window._fb={o,cv}; const G=[]; window._fbArgs=[o.de,o.vers,false,'']; setTimeout(()=>fbGroupsBlock(o.de,o.vers,false,''),50);
+  const cv=fbDraw(o); window._fb={o,cv,ck:o.k==='trip'?'trips':'needs'}; const G=[]; window._fbArgs=[o.de,o.vers,false,'']; setTimeout(()=>fbGroupsBlock(o.de,o.vers,false,''),50);
   sheet(`<h2>🖼️ Post Facebook</h2><img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block">
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>${IGBTN}
     <div class="hint">Choisis Facebook, puis le groupe. Dans la publication, <b>appuie longuement → Coller</b> pour ajouter le texte.</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <div class="note warn" style="margin-top:10px">📏 Règle d'or : <b>1 post par groupe et par semaine maximum</b>, sinon les admins peuvent exclure la page.</div>
@@ -1971,10 +1990,10 @@ async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h
   if(rows.length===1&&K!=='srch'&&K!=='sun') return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ligne : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t)}</textarea>
       <button class="btn" onclick="wkShareTxt()">📤 Partager</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
   const cv=K==='sun'?fbDrawList(sT.length?'trips':'needs',sT.length?sT:sN,WK.city,D.nSearch):fbDrawList(K,rows,WK.city,D.nSearch), cv2=K==='sun'&&sT.length&&sN.length?fbDrawList('needs',sN,WK.city,D.nSearch):null;
-  window._fb={o:{t,k:'semaine'},cv,cv2}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
+  window._fb={o:{t,k:'semaine'},cv,cv2,ck:{sun:'sun',trips:'trips',reg:'trips',needs:'needs',srch:'srch'}[K]}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
   const when={sun:'dimanche matin, vers 10 h',trips:'dimanche matin',reg:'en semaine, si besoin',needs:'dimanche matin',srch:'dimanche soir, vers 18 h'}[K];
   sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">${cv2?`<img src="${cv2.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">`:''}
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager ${cv2?'les 2 images':'l\'image'}</button><button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager ${cv2?'les 2 images':'l\'image'}</button>${IGBTN}<button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
     <div class="hint">${WK.city==='Toutes'?`Publie-le sur <b>ta page</b> (${when}), puis partage le post de la page dans <b>1 groupe</b> cette semaine.`:'Choisis Facebook, puis le groupe. Dans la publication : appui long → Coller.'}</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(t)}</textarea></details>

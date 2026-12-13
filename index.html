@@ -298,7 +298,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-13a'; let _vChk=0;
+const APP_V='2026-12-13b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1872,8 +1872,9 @@ async function fbGroupsBlock(de,vers,week,city){ const el=$('#fbg'); if(!el) ret
 async function fbShareG(id){ const g=(GRP||[]).find(x=>x.id===id); if(!g) return; const nx=gNext(g); if(nx) return toast('Prochain post possible le '+nx.toLocaleDateString('fr-FR'));
   const o=window._fb?.o||{}; const t=String(o.t||'').replace(/([?&])s=a(?![\w])/g,'$1s=a&g='+id);
   try{ await navigator.clipboard.writeText(t); }catch(e){}
-  const b=await fbBlob(), f=new File([b],'covoit-andelys-post.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); }catch(e){ return; } } else fbSave();
+  const b=await fbBlob(), f=new File([b],'covoit-andelys-post.png',{type:'image/png'}), FS=[f];
+  if(window._fb?.cv2){ const b2=await new Promise(r=>window._fb.cv2.toBlob(r,'image/png')); FS.push(new File([b2],'covoit-andelys-demandes.png',{type:'image/png'})); }
+  if(navigator.canShare&&navigator.canShare({files:FS})){ try{ await navigator.share({files:FS}); }catch(e){ return; } } else fbSave();
   const {error}=await sb.rpc('admin_log_group_post',{p_id:id,p_kind:o.k||'post',p_ref:[o.de,o.vers].filter(Boolean).join(' → ')||'semaine'});
   if(error) return toast(errMsg(error)); toast('Texte copié 📋 Colle-le dans la publication'); await loadGroups(true); refreshFbg(); }
 function refreshFbg(){ const a=window._fbArgs; if(a) fbGroupsBlock(...a); if($('#agrp')) drawGroupsTab(); }
@@ -1889,10 +1890,12 @@ function fbImg(o){
     <button class="btn sec" onclick="fbSave()">💾 Enregistrer l'image</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`); }
 async function fbCopy(){ const t=window._fb?.o.t||''; try{ await navigator.clipboard.writeText(t); return true; }catch(e){ return false; } }
 function fbBlob(){ return new Promise(r=>window._fb.cv.toBlob(r,'image/png')); }
-async function fbShare(){ const ok=await fbCopy(); const b=await fbBlob(), f=new File([b],'covoit-andelys-post.png',{type:'image/png'});
-  if(navigator.canShare&&navigator.canShare({files:[f]})){ try{ await navigator.share({files:[f]}); toast(ok?'Texte copié 📋 Colle-le dans la publication':'Image partagée'); }catch(e){} }
+async function fbShare(){ const ok=await fbCopy(); const b=await fbBlob(), f=new File([b],'covoit-andelys-post.png',{type:'image/png'}), FS=[f];
+  if(window._fb?.cv2){ const b2=await new Promise(r=>window._fb.cv2.toBlob(r,'image/png')); FS.push(new File([b2],'covoit-andelys-demandes.png',{type:'image/png'})); }
+  if(navigator.canShare&&navigator.canShare({files:FS})){ try{ await navigator.share({files:FS}); toast(ok?'Texte copié 📋 Colle-le dans la publication':'Image partagée'); }catch(e){} }
   else { fbSave(); toast(ok?'Texte copié 📋 et image enregistrée':'Image enregistrée'); } }
-async function fbSave(){ const b=await fbBlob(), u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download='covoit-andelys-post.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); }
+async function fbSave(){ const b=await fbBlob(), u=URL.createObjectURL(b), a=document.createElement('a'); a.href=u; a.download='covoit-andelys-post.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000);
+  if(window._fb?.cv2){ const b2=await new Promise(r=>window._fb.cv2.toBlob(r,'image/png')), u2=URL.createObjectURL(b2), a2=document.createElement('a'); a2.href=u2; a2.download='covoit-andelys-demandes.png'; document.body.appendChild(a2); setTimeout(()=>{ a2.click(); a2.remove(); setTimeout(()=>URL.revokeObjectURL(u2),4000); },600); } }
 // ===== Posts de la semaine (page Facebook) =====
 const WK_CITIES=['Toutes','Les Andelys','Vernon','Gaillon','Louviers','Évreux'];
 const WK={k:'trips',city:'Toutes'};
@@ -1938,7 +1941,7 @@ function fbDrawList(k,rows,city,nS){ const S=1080, cv=document.createElement('ca
     let fs=Math.min(40,Math.round(h*0.38)); const route=`${r.de} ${r.ar?'⇄':'→'} ${r.vers}`; do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(route).width>S-200&&fs>24); c.fillText(route,100,y+h*0.44);
     c.fillStyle='#0f766e'; let s2=Math.max(26,Math.min(30,Math.round(h*0.3))); do{ c.font=`600 ${s2}px ${F}`; s2-=1; } while(c.measureText(r.sub).width>S-200&&s2>18); c.fillText(r.sub,100,y+h*0.83); });
   if(more){ const y=top+R.length*(h+gap); c.fillStyle='rgba(255,255,255,.22)'; fbRR(c,72,y,S-144,h,24); c.fill(); c.fillStyle='#fff';
-    const w={trips:['autre trajet','autres trajets'],reg:['autre trajet régulier','autres trajets réguliers'],needs:['autre demande','autres demandes'],srch:['autre trajet recherché','autres trajets recherchés']}[k], t=`+ ${more} ${more>1?w[1]:w[0]} dans l'appli 👉`;
+    const w={trips:['autre trajet','autres trajets'],reg:['autre trajet régulier','autres trajets réguliers'],needs:['autre demande','autres demandes'],srch:['autre trajet recherché','autres trajets recherchés']}[k], t=`+ ${more} ${more>1?w[1]:w[0]} dans le texte 👇`;
     let fs=Math.min(38,Math.round(h*0.4)); do{ c.font=`800 ${fs}px ${F}`; fs-=2; } while(c.measureText(t).width>S-200&&fs>22); c.textAlign='center'; c.fillText(t,S/2,y+h*0.62); c.textAlign='left'; }
   fbShareLine(c,F,S);
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left';
@@ -1947,24 +1950,31 @@ function wkText(k,R,city){ const C=city&&city!=='Toutes', at=C?` autour de ${cit
   if(k==='trips') return `Bonjour à tous 👋\n\n🚗 ${one?'Une place libre':'Des places libres'}${at||' près de chez vous'} cette semaine !\n\n${R.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nDes voisins partent déjà : réservez directement dans l'appli et partagez les frais. Inscription gratuite.`+end;
   if(k==='reg') return `Bonjour à tous 👋\n\n🔁 ${one?'Un trajet régulier':'Des trajets réguliers'}${at} cette semaine : idéal pour aller au travail, en cours ou à la gare !\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n')}\n\nRéservez une fois ou toute la semaine, directement dans l'appli. Inscription gratuite.`+end;
   if(k==='needs') return `Bonjour à tous 👋\n\n🙏 ${one?(R[0].n>1?'Ils ont':'Un voisin a'):'Ils ont'} besoin de vous${at} !\n${one?'':'Ces voisins cherchent quelqu\'un pour les emmener cette semaine :\n'}\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n')}\n\n🚗 Vous faites déjà l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.`+end;
-  return `Bonjour à tous 👋\n\n🔎 Ces trajets sont recherchés${at} cette semaine, mais aucun conducteur ne les propose encore :\n\n${R.map(r=>`• ${r.de} → ${r.vers} (cherché ${r.n} fois)`).join('\n')}\n\n🚗 Vous faites l'un de ces trajets ? Publiez-le en 1 minute sur Covoit' Andelys et partagez vos frais d'essence : des voisins l'attendent.\n👉 https://covoit-andelys.fr/?go=proposer`+end; }
+  return `Bonjour à tous 👋\n\n🔎 Ces trajets sont recherchés${at} cette semaine, mais aucun conducteur ne les propose encore :\n\n${R.map(r=>`• ${r.de} → ${r.vers} (cherché ${r.n} fois)\n👉 ${demUrl({de:r.de,vers:r.vers})}`).join('\n\n')}\n\n🚗 Vous faites l'un de ces trajets ? Touchez son lien : le départ et l'arrivée sont déjà remplis, il ne reste qu'à choisir le jour et l'heure. Publiez-le en 1 minute sur Covoit' Andelys et partagez vos frais d'essence : des voisins l'attendent.`+end; }
+function wkSun(T,N,city){ const C=city&&city!=='Toutes', at=C?` autour de ${city}`:'';
+  const tl=T.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n\n'), nl=N.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n\n');
+  return `Bonjour à tous 👋\n\n`+(T.length?`🚗 ${T.length===1?'Une place libre':'Des places libres'}${at||' près de chez vous'} cette semaine !\n\n${tl}\n\n`:'')
+    +(N.length?`🙏 ${T.length?'Et ces voisins cherchent':'Ces voisins cherchent'} quelqu'un pour les emmener${T.length?'':at} :\n\n${nl}\n\n`:'')
+    +`🚗 ${T.length?'Réservez votre place directement dans l\'appli. ':''}${N.length?'Vous faites l\'un de ces trajets demandés ? Touchez son lien et publiez-le en 1 minute : la personne est prévenue tout de suite et vous partagez vos frais d\'essence. ':''}Inscription gratuite.`
+    +`\n\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous fait ou cherche peut-être l'un de ces trajets.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`; }
 async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h2>📅 Posts de la semaine</h2><div class="hint">Chargement…</div>');
-  const D=await wkData(), K=WK.k, all=D[K]||[], rows=all.filter(r=>wkIn(r,WK.city)), cc={};
+  const D=await wkData(), K=WK.k, all=K==='sun'?[...(D.trips||[]),...(D.needs||[])]:(D[K]||[]), rows=all.filter(r=>wkIn(r,WK.city)), cc={};
   all.forEach(r=>new Set([r.de,r.vers].map(v=>(v||'').replace(/\s*[–-]\s*Gare.*$/i,'').replace(/\s*\(\d+\)$/,'')).filter(Boolean)).forEach(c=>cc[c]=(cc[c]||0)+1));
   const cities=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,8); if(WK.city!=='Toutes'&&!cc[WK.city]) cities.push([WK.city,0]);
-  const KS=[['trips','🚗 Trajets'],['reg','🔁 Réguliers'],['needs','🙋 Demandes'],['srch','🔎 Recherches']];
+  const KS=[['sun','🚗 + 🙋 Dimanche matin'],['trips','🚗 Trajets'],['reg','🔁 Réguliers'],['needs','🙋 Demandes'],['srch','🔎 Recherches']];
   const tabs=`<div class="chips">${KS.map(([x,l])=>`<button class="chip ${K===x?'on':''}" onclick="weekPosts('${x}','Toutes')">${l}</button>`).join('')}</div>
     <div class="chips" style="margin-top:6px"><button class="chip ${WK.city==='Toutes'?'on':''}" onclick="weekPosts(null,'Toutes')">Toutes (${all.length})</button>${cities.map(([c,n])=>`<button class="chip ${c===WK.city?'on':''}" onclick="weekPosts(null,'${jsq(c)}')">${esc(c)} (${n})</button>`).join('')}</div>`;
-  const NONE={trips:'ligne de trajet',reg:'trajet régulier',needs:'demande sans trajet',srch:'recherche sans résultat'}[K];
+  const NONE={sun:'trajet ni demande',trips:'ligne de trajet',reg:'trajet régulier',needs:'demande sans trajet',srch:'recherche sans résultat'}[K];
   if(!rows.length) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">Aucun(e) ${NONE} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine.</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
-  const R=rows.slice(0,K==='needs'||K==='srch'?5:6), t=wkText(K,R,WK.city); window._wkTxt=t;
-  if(rows.length===1&&K!=='srch') return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ligne : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t)}</textarea>
+  const sT=K==='sun'?(D.trips||[]).filter(r=>wkIn(r,WK.city)):[], sN=K==='sun'?(D.needs||[]).filter(r=>wkIn(r,WK.city)):[];
+  const t=K==='sun'?wkSun(sT,sN,WK.city):wkText(K,rows,WK.city); window._wkTxt=t;
+  if(rows.length===1&&K!=='srch'&&K!=='sun') return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ligne : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t)}</textarea>
       <button class="btn" onclick="wkShareTxt()">📤 Partager</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
-  const cv=fbDrawList(K,R,WK.city,D.nSearch);
-  window._fb={o:{t,k:'semaine'},cv}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
-  const when={trips:'dimanche 11h',reg:'lundi soir',needs:'mercredi',srch:'jeudi soir'}[K];
-  sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button><button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
+  const cv=K==='sun'?fbDrawList(sT.length?'trips':'needs',sT.length?sT:sN,WK.city,D.nSearch):fbDrawList(K,rows,WK.city,D.nSearch), cv2=K==='sun'&&sT.length&&sN.length?fbDrawList('needs',sN,WK.city,D.nSearch):null;
+  window._fb={o:{t,k:'semaine'},cv,cv2}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
+  const when={sun:'dimanche matin, vers 10 h',trips:'dimanche matin',reg:'en semaine, si besoin',needs:'dimanche matin',srch:'dimanche soir, vers 18 h'}[K];
+  sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">${cv2?`<img src="${cv2.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">`:''}
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager ${cv2?'les 2 images':'l\'image'}</button><button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
     <div class="hint">${WK.city==='Toutes'?`Publie-le sur <b>ta page</b> (${when}), puis partage le post de la page dans <b>1 groupe</b> cette semaine.`:'Choisis Facebook, puis le groupe. Dans la publication : appui long → Coller.'}</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(t)}</textarea></details>

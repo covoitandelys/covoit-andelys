@@ -76,7 +76,16 @@ header{position:relative}.hchat{position:absolute;top:16px;right:14px;width:46px
 .feedb{position:fixed;left:50%;transform:translate(-50%,20px);bottom:calc(84px + env(safe-area-inset-bottom));width:calc(100% - 24px);max-width:456px;background:#0f172a;color:#fff;border-radius:16px;padding:12px 40px 12px 14px;font-size:14px;line-height:1.4;box-shadow:0 8px 24px rgba(0,0,0,.25);z-index:9;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;cursor:pointer}.feedb.on{opacity:1;pointer-events:auto;transform:translate(-50%,0)}.feedb b{display:block}.feedb small{opacity:.85}.feedb button{position:absolute;top:6px;right:6px;background:none;border:0;color:#fff;font-size:17px;padding:6px;cursor:pointer}
 .pwrap{position:relative}.psug{display:none;position:absolute;left:0;right:0;top:100%;z-index:40;background:#fff;border:1px solid var(--b);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.14);max-height:280px;overflow:auto;margin-top:4px;min-width:220px}.psug button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f1f5f9;background:none;padding:12px;font:inherit;font-size:15px;color:var(--t);cursor:pointer}.psug button:active{background:#f0fdfa}.psm{padding:10px 12px;font-size:13px;color:var(--m)}
 .pstrip{display:flex;align-items:center;gap:10px;width:calc(100% - 24px);margin:10px 12px 0;text-align:left;background:#fff;border:1px solid #fde68a;border-radius:14px;padding:10px 12px;cursor:pointer;font:inherit;color:#1f2937}.pstrip .pst{flex:none;writing-mode:horizontal-tb;font-size:11px;font-weight:800;color:#92400e;background:#fef3c7;border-radius:10px;padding:6px 8px;max-width:78px;line-height:1.2}.pstrip .psb{flex:1;font-size:13px;line-height:1.4;transition:opacity .35s}.pstrip .psm{flex:none;color:var(--m);font-size:20px}
-.hook{position:relative;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px 40px 12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.5;color:#064e3b}.hook .hk{margin-top:8px;width:auto}.hook .hx{position:absolute;top:6px;right:6px;background:none;border:0;font-size:18px;color:#065f46;padding:6px;cursor:pointer}.hook summary{cursor:pointer}
+.hook{position:relative;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:14px;padding:12px 40px 12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.5;color:#064e3b}.hook .hk{margin-top:8px;width:auto}
+.hook .ht{font-size:17px;display:block;margin-bottom:4px;color:#065f46;line-height:1.3}
+.ctr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}.ctr div{background:#fff;border:1px solid #a7f3d0;border-radius:12px;padding:10px 6px;text-align:center}.ctr b{display:block;font-size:26px;font-weight:800;color:var(--g);line-height:1.1;font-variant-numeric:tabular-nums}.ctr small{display:block;font-size:12px;color:#065f46;margin-top:2px}
+.hook .hkb{display:block;width:100%;margin-top:12px;font-size:16px}.hook .hkf{text-align:center;font-size:12.5px;margin-top:4px;color:#047857}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 4px}.steps div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #d1fae5}.steps span{display:block;font-size:22px}.steps b{display:block;font-size:12.5px;color:#065f46}.steps small{display:block;font-size:11px;color:var(--m);line-height:1.3;margin-top:2px}
+.hist{margin-top:12px}.hist p{margin:4px 0 0}.hist .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.welc{position:relative;background:#fff;border:1px solid #a7f3d0;border-left:5px solid var(--g);border-radius:14px;padding:12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.45}
+.welc .wh{font-size:17px;font-weight:800;color:#065f46;margin-bottom:2px}.welc .wb{margin-top:8px;width:auto}
+.wtodo{margin-top:10px;padding-top:10px;border-top:1px dashed #d1d5db}.wtodo .wp{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--m);margin-bottom:6px}.wtodo .wp i{flex:1;height:6px;border-radius:3px;background:#e5e7eb;overflow:hidden}.wtodo .wp i b{display:block;height:100%;background:var(--g2)}
+.wtodo summary{cursor:pointer;color:var(--g);font-weight:700;font-size:13px;margin-top:4px}.wtodo .why{font-size:13px;color:#374151;margin:4px 0 0}.wtodo .wa{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.wtodo .wa .btn{width:auto;margin:0}.hook .hx{position:absolute;top:6px;right:6px;background:none;border:0;font-size:18px;color:#065f46;padding:6px;cursor:pointer}.hook summary{cursor:pointer}
 .annc{position:relative;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:12px 40px 12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.45;color:#78350f;white-space:pre-line}.annc b{display:block;margin-bottom:2px}
 .acar{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.acar::-webkit-scrollbar{display:none}
 .acar>.annc{flex:0 0 calc(100% - 24px);box-sizing:border-box;scroll-snap-align:center;margin:10px 12px 0}
@@ -298,7 +307,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-18c'; let _vChk=0;
+const APP_V='2026-12-18d'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -410,7 +419,7 @@ const QR=[
  ['💶 Choisir son paiement',n=>`Bonjour ${n} 👋\n\nPour que tes passagers sachent comment te payer, choisis ton moyen de paiement : carte (paiement garanti) et/ou espèces. Ça prend une minute.\nhttps://covoit-andelys.fr/?go=paiement`],
  ['🕐 Vérifier l\'heure d\'un trajet',n=>`Bonjour ${n} 👋\n\nPetite vérification : l'heure de ton trajet est-elle la bonne ? Si besoin, tu peux la corriger avec « Modifier » dans Mes trajets.\nhttps://covoit-andelys.fr/?go=mestrajets`],
  ['🔎 Créer une alerte',n=>`Bonjour ${n} 👋\n\nPas encore de trajet pour toi ? Crée une alerte : tu seras prévenu(e) dès qu'un conducteur publie ton trajet.\nhttps://covoit-andelys.fr/?go=alerte`],
- ['📲 Installer l\'appli',n=>`Bonjour ${n} 👋\n\nTu peux installer Covoit' Andelys sur ton téléphone, c'est gratuit et sans passer par le Play Store. Tu l'auras toujours sous la main.\nhttps://covoit-andelys.fr/?go=installer`],
+ ['📲 Installer l\'appli',n=>`Bonjour ${n} 👋\n\nTu peux installer Covoit' Andelys sur ton téléphone, c'est gratuit et sans passer par le Play Store ni l'App Store. Tu l'auras toujours sous la main.\nhttps://covoit-andelys.fr/?go=installer`],
  ['🙏 Merci et partage',n=>`Merci ${n} 🙏\n\nSi l'appli te plaît, parle-en autour de toi : plus on est nombreux, plus il y a de trajets pour tout le monde.\nhttps://covoit-andelys.fr/?go=inviter`],
  ['🧪 Demande de test (testeurs)',n=>`Bonjour ${n} 👋\n\n🧪 Petit test pour toi : [décris ici ce qu'il faut essayer].\n\nDis-nous simplement ici ce qui marche, ce qui bloque ou ce qui n'est pas clair, quand tu peux d'ici 2-3 jours. Merci 🙏`]];
 async function qrCar(u,n){ openAdmThread(u,n,''); setTimeout(()=>qrUse(2),80); }
@@ -579,7 +588,7 @@ function nudgeHtml(full){ // full : encadré ; sinon une ligne (après publicati
   if(!('Notification' in window)) return '';
   if(Notification.permission==='denied') return `<b>🔕 Les notifications sont bloquées.</b> Autorise-les dans les réglages du navigateur (🔒 à gauche de l'adresse → Notifications).`;
   return `<b>🔔 Active les notifications</b> pour savoir tout de suite quand on réserve, qu'on t'écrit ou qu'un trajet correspond.<br><button class="btn small" style="margin-top:8px;width:auto" onclick="enablePush().then(()=>setTimeout(nudgeLoad,800))">🔔 Activer</button>`; }
-function showNudge(){ const el=$('#nbar'); if(!el) return; let until=0; try{ until=+localStorage.getItem('covoit_nudge')||0; }catch(_){}
+function showNudge(){ const el=$('#nbar'); if(!el) return; if(user){ el.innerHTML=''; return; } let until=0; try{ until=+localStorage.getItem('covoit_nudge')||0; }catch(_){}
   const ios=isIOS()&&!isStandalone();
   if(!NUDGE||pushOK()||(!ios&&Date.now()<until)||tab==='profile'){ el.innerHTML=''; return; }
   const h=nudgeHtml(true); if(!h){ el.innerHTML=''; return; }
@@ -2340,11 +2349,12 @@ async function disablePush(){ try{ localStorage.setItem('covoit_push_off','1'); 
 function ibarGet(){ try{ return JSON.parse(localStorage.getItem('ibar2')||'{"n":0,"until":0,"inst":false}'); }catch(e){ return {n:0,until:0,inst:false}; } }
 function ibarSet(o){ try{ localStorage.setItem('ibar2',JSON.stringify(o)); }catch(e){} }
 function installBanner(){ try{ if(isStandalone()){ const o=ibarGet(); if(!o.inst) ibarSet({...o,inst:true}); return; }
-  if(!/android|iphone|ipad|ipod/i.test(navigator.userAgent)||$('#ibar')) return;
+  return; // remplacé par la ligne « À compléter » de la carte d'accueil (membres connectés)
+  if(!user||!/android|iphone|ipad|ipod/i.test(navigator.userAgent)||$('#ibar')) return;
   const o=ibarGet(); if(o.inst||o.n>=5||Date.now()<o.until) return;
   if(bannerBusy()){ window._ibarLater=true; return; }
   const d=document.createElement('div'); d.id='ibar'; d.style.cssText='position:fixed;left:10px;right:10px;bottom:84px;z-index:8;background:#0f766e;color:#fff;border-radius:16px;padding:12px 44px 12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:14px;line-height:1.4';
-  d.innerHTML=`📲 <b>Installe Covoit' Andelys sur ton téléphone</b><br><small>Gratuit, sans passer par le Play Store.</small><br><button class="btn small" style="margin-top:8px;background:#fff;color:#0f766e" onclick="installApp()">Installer</button><button aria-label="Fermer" onclick="closeIbar()" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:22px;padding:6px">✕</button>`;
+  d.innerHTML=`📲 <b>Installe Covoit' Andelys sur ton téléphone</b><br><small>Gratuit, sans passer par ${isIOS()?'l\'App Store':'le Play Store'}.</small><br><button class="btn small" style="margin-top:8px;background:#fff;color:#0f766e" onclick="installApp()">Installer</button><button aria-label="Fermer" onclick="closeIbar()" style="position:absolute;top:6px;right:8px;background:none;border:0;color:#fff;font-size:22px;padding:6px">✕</button>`;
   document.body.appendChild(d); }catch(e){} }
 function closeIbar(){ const o=ibarGet(); ibarSet({...o,n:o.n+1,until:Date.now()+3*864e5}); $('#ibar')?.remove(); }
 addEventListener('appinstalled',()=>{ ibarSet({...ibarGet(),inst:true}); $('#ibar')?.remove(); });
@@ -2535,14 +2545,21 @@ async function loadPubStats(){ if(PSTATS&&Date.now()-PSTATS_AT<10*6e4) return PS
 function statsLine(d){ if(!d) return ''; const n=x=>Number(x||0).toLocaleString('fr-FR'), P=[];
   if(d.trajets>=10) P.push(`🚗 <b>${n(d.trajets)}</b> trajets cette semaine`); if(d.demandes>=5) P.push(`🙋 <b>${n(d.demandes)}</b> demandes`);
   if(d.membres>=30) P.push(`👥 <b>${n(d.membres)}</b> membres`); if(d.partenaires>=1) P.push(`🤝 <b>${n(d.partenaires)}</b> commerçant${d.partenaires>1?'s':''} partenaire${d.partenaires>1?'s':''}`); if(d.effectues>=10) P.push(`✅ <b>${n(d.effectues)}</b> trajets effectués`); return P.join(' · '); }
+function statTiles(d){ if(!d) return []; const T=[];
+  if(d.membres>=30) T.push([d.membres,'membres']); if(d.trajets>=10) T.push([d.trajets,'trajets cette semaine']); if(d.demandes>=5) T.push([d.demandes,'demandes de trajet']);
+  if(d.partenaires>=1) T.push([d.partenaires,`commerçant${d.partenaires>1?'s':''} partenaire${d.partenaires>1?'s':''}`]); if(d.effectues>=10) T.push([d.effectues,'trajets effectués']); return T.slice(0,4); }
+function countUp(){ document.querySelectorAll('.cnt[data-n]').forEach(el=>{ const n=+el.dataset.n, t0=performance.now(); el.removeAttribute('data-n');
+  const f=t=>{ const k=Math.min(1,(t-t0)/900), v=Math.round(n*(1-Math.pow(1-k,3))); el.textContent=v.toLocaleString('fr-FR'); if(k<1) requestAnimationFrame(f); }; requestAnimationFrame(f); }); }
 let hookClosed=false;
-function visitorHook(){ const st=statsLine(PSTATS);
-  return `<div class="hook"><b style="font-size:15px;display:block;margin-bottom:2px">🚗 Le covoiturage entre voisins, aux Andelys et alentours</b>
-    Trouve un trajet ou partage tes frais d'essence en emmenant quelqu'un sur ta route.${st?`<div style="margin-top:6px">${st}</div>`:''}
-    <div style="margin-top:6px">✅ Inscription gratuite en 1 minute</div>
-    <button class="btn small hk" onclick="go('profile')">Créer mon compte</button>
-    <details style="margin-top:8px"><summary style="cursor:pointer"><b>📖 Notre histoire</b></summary><p style="margin:6px 0 0">Covoit' Andelys est né ici, aux Andelys, d'un constat simple : sans voiture, se déplacer dans le coin est compliqué. Peu de bus, des trajets courts mais quotidiens… et une panne de voiture suffit pour ne plus pouvoir aller travailler. Pourtant, chaque jour, des voitures font la même route avec des places vides.</p><p style="margin:6px 0 0">L'idée : mettre en relation les voisins qui font le même trajet, pour partager les frais d'essence et se rendre service. Pour aller au travail, au collège, faire ses courses ou se rendre à un rendez-vous. Une appli locale, faite par un habitant, pour tout le monde.</p><p style="margin:6px 0 0">💚 Merci à tous les membres qui font vivre Covoit' Andelys en partageant leurs trajets, et aux commerçants partenaires qui nous ont fait confiance en accueillant nos points de rendez-vous.</p></details>
-    <details style="margin-top:6px"><summary style="cursor:pointer"><b>🧭 Comment ça marche</b></summary><p style="margin:6px 0 0">1️⃣ <b>Cherche</b> ton trajet, ou publie le tien<br>2️⃣ <b>Réserve</b> ta place, ou accepte un passager<br>3️⃣ <b>Partage les frais</b> : en espèces, par PayPal ou par carte</p></details>
+function visitorHook(){ const T=statTiles(PSTATS);
+  return `<div class="hook"><b class="ht">🚗 Le covoiturage entre voisins, aux Andelys et alentours</b>
+    Trouve un trajet ou partage tes frais d'essence en emmenant quelqu'un sur ta route.
+    ${T.length>=2?`<div class="ctr">${T.map(([n,l])=>`<div><b class="cnt" data-n="${+n}">0</b><small>${l}</small></div>`).join('')}</div>`:''}
+    <button class="btn hkb" onclick="go('profile')">Créer mon compte</button><div class="hkf">✅ Gratuit, en 1 minute</div>
+    <div class="steps"><div><span>🔎</span><b>Cherche</b><small>ton trajet, ou publie le tien</small></div><div><span>🤝</span><b>Réserve</b><small>ta place, ou accepte un passager</small></div><div><span>💶</span><b>Partage les frais</b><small>espèces, PayPal ou carte</small></div></div>
+    <div class="hist"><b>📖 Notre histoire</b><p class="clip" id="hcl">Covoit' Andelys est né ici, aux Andelys, d'un constat simple : sans voiture, se déplacer dans le coin est compliqué. Peu de bus, des trajets courts mais quotidiens… et une panne de voiture suffit pour ne plus pouvoir aller travailler. Pourtant, chaque jour, des voitures font la même route avec des places vides.</p>
+      <div id="hmore" style="display:none"><p>L'idée : mettre en relation les voisins qui font le même trajet, pour partager les frais d'essence et se rendre service. Pour aller au travail, au collège, faire ses courses ou se rendre à un rendez-vous. Une appli locale, faite par un habitant, pour tout le monde.</p><p>💚 Merci à tous les membres qui font vivre Covoit' Andelys en partageant leurs trajets, et aux commerçants partenaires qui nous ont fait confiance en accueillant nos points de rendez-vous.</p></div>
+      <span class="link" style="font-weight:700;cursor:pointer" onclick="const o=$('#hmore').style.display==='none';$('#hmore').style.display=o?'':'none';$('#hcl').classList.toggle('clip',!o);this.textContent=o?'Réduire':'Lire la suite'">Lire la suite</span></div>
     <button class="hx" aria-label="Fermer" onclick="hookClosed=true;showAnnc()">✕</button></div>`; }
 // ----- Bandeau « Ils nous font confiance » -----
 let PSI=0, PST=null;
@@ -2589,13 +2606,64 @@ async function sendPartner(btn){ const v=id=>($('#'+id)?.value||'').trim(), c=id
   if(error){ btn.disabled=false; return toast(errMsg(error)); }
   sheet(`<h2>Merci ! 🤝</h2><div class="note">Votre demande est bien envoyée. Nous vous recontactons très vite.</div><button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 function showAnnc(){ const el=$('#annc'); if(!el) return; const strip=tab==='search'?'<div id="pstrip">'+pstripHtml()+'</div>':'';
-  if(!user){ el.innerHTML=((tab==='search'&&!hookClosed)?visitorHook():'')+strip; partnerStrip(); if(!PSTATS&&tab==='search'&&!hookClosed) loadPubStats().then(d=>{ if(d&&!user&&tab==='search'&&!hookClosed) el.innerHTML=visitorHook()+strip; partnerStrip(); }); return; }
+  if(!user){ el.innerHTML=((tab==='search'&&!hookClosed)?visitorHook():'')+strip; partnerStrip(); countUp(); if(!PSTATS&&tab==='search'&&!hookClosed) loadPubStats().then(d=>{ if(d&&!user&&tab==='search'&&!hookClosed){ el.innerHTML=visitorHook()+strip; partnerStrip(); countUp(); } }); return; }
   const seen=annSeen(), fresh=me?.created_at && Date.now()-new Date(me.created_at)<7*864e5;
   const ok=a=> a.audience==='all' || (((a.audience==='drivers'&&mode==='driver')||(a.audience==='passengers'&&mode==='passenger')||(a.audience==='new'&&fresh)||(a.audience==='unverified'&&me&&!me.verified)||(a.audience==='nopush'&&!pushOK())||(a.audience==='iosno'&&isIOS()&&!isStandalone())));
   const nOn=()=>{ try{ return ('Notification' in window)&&Notification.permission==='granted'&&!localStorage.getItem('covoit_push_off'); }catch(e){ return false; } };
   const L=ANNC.filter(a=>ok(a)&&!seen.includes(a.id)&&!(/[?&]go=notifs/.test(a.body||'')&&nOn()));
-  el.innerHTML=(L.length?`<div class="acar" id="acar">${L.map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}<div class="abody">${linkify(a.body||'')}</div>${(a.body||'').length>140||(a.body||'').split('\n').length>3?`<span class="link" style="font-weight:700;cursor:pointer" onclick="this.parentNode.classList.toggle('full');this.textContent=this.parentNode.classList.contains('full')?'Réduire':'Lire la suite'">Lire la suite</span>`:''}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join('')}</div>${L.length>1?`<div class="adots" id="adots">${L.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}`:'')+strip; partnerStrip(); anncCar(); }
+  const wc=(tab==='search'||(tab==='offer'&&mode==='driver'))?'<div id="welc">'+welcomeHtml()+'</div>':'';
+  el.innerHTML=wc+(L.length?`<div class="acar" id="acar">${L.map(a=>`<div class="annc">${a.title?`<b>${esc(a.title)}</b>`:''}<div class="abody">${linkify(a.body||'')}</div>${(a.body||'').length>140||(a.body||'').split('\n').length>3?`<span class="link" style="font-weight:700;cursor:pointer" onclick="this.parentNode.classList.toggle('full');this.textContent=this.parentNode.classList.contains('full')?'Réduire':'Lire la suite'">Lire la suite</span>`:''}<button aria-label="Fermer" onclick="hideAnnc(${a.id})">✕</button></div>`).join('')}</div>${L.length>1?`<div class="adots" id="adots">${L.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div>`:''}`:'')+strip; partnerStrip(); anncCar(); }
 let _acT=null, _acHold=0;
+// ===== Accueil membre : bonjour + l'info du moment + « À compléter » (profil) =====
+let WELC=null, WELC_AT=0, _welcBusy=false;
+async function welcomeLoad(force){ if(!user||_welcBusy||(!force&&WELC&&Date.now()-WELC_AT<60e3)) return; _welcBusy=true;
+  try{ const now=new Date().toISOString();
+    const [b,a,t]=await Promise.all([
+      sb.from('bookings').select('status,trip:trips(id,depart_at,from_place,to_place,driver:profiles!trips_driver_id_fkey(first_name))').eq('passenger_id',user.id).in('status',['pending','accepted']),
+      sb.from('trip_alerts').select('from_place,to_place,ask_at').order('created_at').limit(5),
+      sb.from('trips').select('id,depart_at,from_place,to_place,seats,booked,bookings(status,passenger:profiles!bookings_passenger_id_fkey(first_name))').eq('driver_id',user.id).gte('depart_at',now).order('depart_at').limit(10)]);
+    WELC={bk:(b.data||[]).filter(x=>x.trip&&new Date(x.trip.depart_at)>new Date()).sort((x,y)=>new Date(x.trip.depart_at)-new Date(y.trip.depart_at)), al:a.data||[], tr:t.data||[]}; WELC_AT=Date.now();
+    if(!PSTATS) await loadPubStats();
+  }catch(e){} _welcBusy=false; const w=$('#welc'); if(w) w.innerHTML=welcomeHtml(); }
+const whm=d=>{ const x=new Date(d); return x.getHours()+' h '+String(x.getMinutes()).padStart(2,'0'); };
+const wdl=d=>esc(dayLabel(new Date(d)).toLowerCase());
+function welcomeInfo(){ const W=WELC; if(!W) return '';
+  const btn=(l,js)=>`<button class="btn small wb" onclick="${js}">${l}</button>`;
+  if(mode==='driver'){
+    for(const t of W.tr){ const p=(t.bookings||[]).find(x=>x.status==='pending'); if(p) return `⏳ <b>${esc(p.passenger?.first_name||'Un passager')}</b> attend ta réponse pour ${esc(t.from_place)} → ${esc(t.to_place)}, ${wdl(t.depart_at)} à ${whm(t.depart_at)}.<br>${btn('Répondre',"goTo('demandes')")}`; }
+    const t=W.tr[0]; if(t){ const n=(t.bookings||[]).filter(x=>x.status==='accepted').length, f=Math.max(0,t.seats-t.booked);
+      return `🚗 Ton prochain trajet : <b>${wdl(t.depart_at)} à ${whm(t.depart_at)}</b>, ${esc(t.from_place)} → ${esc(t.to_place)} · ${n} passager${n>1?'s':''}, ${f} place${f>1?'s':''} libre${f>1?'s':''}.<br>${btn('Voir',"goTo('mestrajets')")}`; }
+    const d=PSTATS?.demandes||0; return `Une place libre dans ta voiture ? ${d>=5?`<b>${d} passagers</b> cherchent un trajet cette semaine.`:'Publie ton trajet en 1 minute.'}${tab==='offer'?'':`<br>${btn('🚗 Publier un trajet',"goTo('proposer')")}`}`; }
+  const a=W.bk.find(x=>x.status==='accepted'), p=W.bk.find(x=>x.status==='pending');
+  if(a) return `🧾 Ton prochain trajet : <b>${wdl(a.trip.depart_at)} à ${whm(a.trip.depart_at)}</b> avec ${esc(a.trip.driver?.first_name||'ton conducteur')}, ${esc(a.trip.from_place)} → ${esc(a.trip.to_place)}.<br>${btn('Voir',"goTo('resa')")}`;
+  if(p) return `⏳ Ta demande pour ${esc(p.trip.from_place)} → ${esc(p.trip.to_place)}, ${wdl(p.trip.depart_at)}, attend la réponse de ${esc(p.trip.driver?.first_name||'ton conducteur')}.<br>${btn('Voir',"goTo('resa')")}`;
+  const q=W.al.find(x=>x.ask_at); if(q) return `❓ Ton alerte ${esc(q.from_place||'Partout')} → ${esc(q.to_place||'Partout')} est-elle toujours d'actualité ?<br>${btn('👍 Oui, je la garde','keepAlerts()')}`;
+  const x=W.al[0]; if(x) return `🔔 Ton alerte <b>${esc(x.from_place||'Partout')} → ${esc(x.to_place||'Partout')}</b> veille pour toi : tu seras prévenu(e) dès qu'un trajet est publié.`;
+  return `Où vas-tu aujourd'hui ? Cherche ton trajet juste en dessous 👇, ou crée une alerte pour être prévenu(e).<br>${btn('🔔 Créer une alerte','openAlert()')}`; }
+function todoLater(){ try{ return JSON.parse(localStorage.getItem('covoit_tlater')||'{}'); }catch(e){ return {}; } }
+function todoSnooze(k){ const o=todoLater(); o[k]=Date.now()+3*864e5; try{ localStorage.setItem('covoit_tlater',JSON.stringify(o)); }catch(e){} const w=$('#welc'); if(w) w.innerHTML=welcomeHtml(); }
+function profileTodo(){ if(!me) return {L:[],n:0}; const drv=mode==='driver', L=[]; let n=0;
+  const add=(k,ok,o)=>{ n++; if(!ok) L.push({k,...o}); };
+  const fb=inFB(), ios=isIOS()&&!isStandalone(), napi='Notification' in window, den=napi&&Notification.permission==='denied';
+  if(fb||ios||napi) add('notif',pushOK()&&!fb&&!ios, fb?{t:'tu es dans le navigateur de Facebook.',w:'Les notifications n\'y fonctionnent pas. Ouvre Covoit\' Andelys dans Chrome : touche <b>⋮</b> en haut à droite, puis « Ouvrir dans le navigateur ».'}
+    : ios?{t:'tu n\'as pas encore installé l\'appli sur ton iPhone.',w:'Sur iPhone, les notifications marchent seulement avec l\'appli installée. Sans elle, tu ne sais pas quand un conducteur accepte ta réservation ou quand on t\'écrit.',b:'📲 Comment installer',a:'installApp()'}
+    : den?{t:'tes notifications sont bloquées.',w:'Tu ne sais pas quand on réserve, qu\'on t\'écrit ou qu\'un trajet correspond à ton alerte. Pour les débloquer : 🔒 à gauche de l\'adresse → Notifications → Autoriser.',b:'🔔 Voir comment',a:"goTo('notifs')"}
+    : {t:'tu n\'as pas encore activé les notifications.',w:'Tu sais tout de suite quand un conducteur accepte ta réservation, quand on t\'écrit ou quand un trajet correspond à ton alerte. Sans ça, tu reçois seulement un e-mail, parfois en retard ou dans les spams, et tu risques de rater ta place.',b:'🔔 Activer',a:'enablePush().then(()=>setTimeout(()=>{const w=$(\'#welc\');if(w)w.innerHTML=welcomeHtml();},800))'});
+  add('badge',!!me.verified,{t:'tu n\'as pas encore ton badge ✓ Vérifié.',w:'Les conducteurs et les passagers acceptent plus facilement un membre vérifié : c\'est un gage de confiance pour tout le monde.',b:'🪪 Demander mon badge',a:"goTo('badge')"});
+  add('photo',!!me.avatar_url,{t:'ajoute une photo de profil.',w:'On te reconnaît au point de rendez-vous, et ton profil inspire confiance.',b:'📷 Ajouter ma photo',a:"goProf('sec-prof','pav')"});
+  if(/android/i.test(navigator.userAgent)) add('install',isStandalone()||ibarGet().inst,{t:'installe l\'appli sur ton téléphone.',w:'Elle s\'ouvre en un clic depuis ton écran d\'accueil, comme une vraie application, et les notifications marchent mieux. Gratuit, sans passer par le Play Store.',b:'📲 Installer',a:'installApp()'});
+  add('bio',!!(me.bio||'').trim(),{t:'présente-toi en une phrase.',w:'Les autres membres savent qui tu es et quel trajet tu fais d\'habitude. Ex : « Je vais à Vernon tous les jours pour le train de 7 h 15 ».',b:'✍️ Me présenter',a:"goProf('sec-prof','pbio')"});
+  if(drv){ const cm=(me.car_model||'').trim();
+    add('car',cm&&(me.car_color||'').trim(),cm?{t:'ajoute la couleur de ta voiture.',w:'Tes passagers repèrent ta voiture plus vite au point de rendez-vous.',b:'🎨 Ajouter la couleur',a:"goProf('sec-car','pcc')"}:{t:'indique ta voiture.',w:'Tes passagers la reconnaissent au point de rendez-vous. Elle est obligatoire pour publier un trajet.',b:'🚗 Ajouter ma voiture',a:"goProf('sec-car','pcm')"});
+    add('pay',!!(me.stripe_ready||me.paypal_me),{t:'ajoute PayPal ou le paiement par carte.',w:'Beaucoup de passagers n\'ont pas d\'espèces sur eux : avec PayPal ou la carte, tu reçois quand même ta participation.',b:'💶 Choisir',a:"goTo('paiement')"}); }
+  return {L,n}; }
+function welcomeHtml(){ if(!user||!me) return ''; const h=new Date().getHours(), fn=esc((me.first_name||'').trim().split(' ')[0]);
+  if(!WELC) setTimeout(()=>welcomeLoad(),0); else if(Date.now()-WELC_AT>60e3) setTimeout(()=>welcomeLoad(true),0);
+  const {L,n}=me.is_admin?{L:[],n:0}:profileTodo(), lat=todoLater(), x=L.find(t=>!(lat[t.k]>Date.now()));
+  const td=x?`<div class="wtodo"><div class="wp">Ton profil : <b>${n-L.length}/${n}</b><i><b style="width:${Math.round((n-L.length)/n*100)}%"></b></i></div>
+    <div>📝 <b>${fn?fn+', ':''}</b>${x.t}</div><details><summary>Pourquoi c'est important ?</summary><div class="why">${x.w}</div></details>
+    <div class="wa">${x.b?`<button class="btn small" onclick="${x.a}">${x.b}</button>`:''}<button class="btn small sec" onclick="todoSnooze('${x.k}')">Plus tard</button></div></div>`:'';
+  return `<div class="welc"><div class="wh">${h>=18||h<5?'Bonsoir':'Bonjour'}${fn?' '+fn:''} 👋</div><div>${WELC?welcomeInfo():'<span class="hint">…</span>'}</div>${td}</div>`; }
 function anncCar(){ clearInterval(_acT); const c=$('#acar'); if(!c||c.children.length<2) return; const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
   const dots=()=>document.querySelectorAll('#adots i').forEach((d,i)=>d.classList.toggle('on',i===idx()));
   c.addEventListener('scroll',()=>{ clearTimeout(c._s); c._s=setTimeout(dots,80); },{passive:true});

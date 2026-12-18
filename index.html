@@ -47,7 +47,7 @@ select,input,textarea{width:100%;padding:12px;border:1px solid var(--b);border-r
 .hint{font-size:13px;color:var(--m);margin-top:8px;line-height:1.45}.empty{text-align:center;color:var(--m);padding:28px 10px}
 .note{background:#ecfdf5;border-left:4px solid var(--g2);padding:10px 12px;border-radius:10px;font-size:13px;margin-top:10px;line-height:1.45}
 .warn{background:#fef3c7;border-left-color:#d97706}
-nav{position:fixed;z-index:30;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-top:1px solid var(--b);display:flex;padding:6px 0 calc(10px + env(safe-area-inset-bottom))}
+nav{position:fixed;z-index:9;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:#fff;border-top:1px solid var(--b);display:flex;padding:6px 0 calc(10px + env(safe-area-inset-bottom))}
 nav button{flex:1;background:none;border:0;font:inherit;font-size:12px;font-weight:700;color:var(--m);cursor:pointer;padding:6px 0}
 nav button span{display:block;font-size:22px}nav button.on{color:var(--g)}
 .adm{position:fixed;inset:0;background:var(--bg);z-index:9;display:none;flex-direction:column}.adm[style*="block"]{display:flex!important}.admh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--g);color:#fff;font-size:18px}.admt{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#fff;border-bottom:1px solid var(--b);flex:none}.admt button{flex:none;border:1px solid var(--b);background:#fff;border-radius:20px;padding:7px 12px;font-weight:700;font-size:14px;color:var(--t);position:relative}.admt button.on{background:var(--g);color:#fff;border-color:var(--g)}#admt1{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:6px}#admt1 button{padding:5px 0;border-radius:12px;font-size:11px;font-weight:700;line-height:1.2;min-width:0}#admt1 button i{display:block;font-style:normal;font-size:18px}#admt1 .admn{position:absolute;top:-4px;right:-2px;margin:0}#admmore.on{background:#e6f4f1!important;color:var(--g)!important;border-color:var(--g)!important}.admn{display:none;margin-left:6px;background:#dc2626;color:#fff;border-radius:10px;padding:0 6px;font-size:12px}.admc{flex:1;overflow:auto;padding:12px 14px 40px;max-width:720px;width:100%;margin:0 auto;box-sizing:border-box}
@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-18k'; let _vChk=0;
+const APP_V='2026-12-18m'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -3312,7 +3312,7 @@ async function loadProgress(){
 let demandCache=[];
 const SLOT_TXT={matin:'le matin',midi:'en journée',soir:'le soir',tous:'à toute heure'};
 function demandFor(a,b){ return demandCache.filter(d=>(!d.from_place||d.from_place===a)&&(!d.to_place||d.to_place===b)).reduce((n,d)=>n+Number(d.n),0); }
-function useDemand(i){ const d=demandCache[i]; if(!d) return; if(d.D){ window._dem=d.D; if(d.D.r) return showDem(d.D); window._demPend={D:d.D,m:'a'}; return applyDem(); }
+function useDemand(i){ const d=demandCache[i]; if(!d) return; if(d.D){ window._dem=d.D; if(d.D.r) return showDem(d.D); window._demPend={D:d.D,m:'a'}; applyDem(); setTimeout(()=>$('#of')?.closest('.card')?.scrollIntoView({behavior:'smooth',block:'start'}),150); return; }
   if(d.from_place){ $('#of').value=d.from_place; } if(d.to_place){ $('#ot').value=d.to_place; }
   $('#of').dispatchEvent(new Event('change')); $('#ot').dispatchEvent(new Event('change'));
   const h={matin:'07:30',midi:'12:00',soir:'17:30'}[d.slot]; if(h) $('#oh').value=h;
@@ -3384,7 +3384,11 @@ async function openChat(bid, other){
   await load(); $('#msgs').scrollTop=1e6; clearInterval(chatTimer); chatTimer=setInterval(load,4000);
 }
 
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+// Barre du bas : 2ᵉ appui sur l'onglet déjà ouvert → descend au formulaire (« Où allez-vous ? » / « Proposer un trajet »), puis remonte en haut
+function navTap(t){ if(t===tab&&(t==='search'||t==='offer')){ const el=t==='search'?document.querySelector('#view .card'):$('#of')?.closest('.card');
+    if(el){ const y=Math.max(0,el.getBoundingClientRect().top+scrollY-12); if(Math.abs(scrollY-y)>40){ scrollTo({top:y,behavior:'smooth'}); return; } } scrollTo({top:0,behavior:'smooth'}); return; }
+  go(t); }
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>navTap(b.dataset.tab));
 (async()=>{ if(configured){ await loadMe(); sb.auth.onAuthStateChange(async(ev)=>{ if(ev==='PASSWORD_RECOVERY'){ await loadMe(); setTimeout(newPwSheet,300); } if(ev==='SIGNED_IN'||ev==='SIGNED_OUT'){ await loadMe(); refreshNotif(); if(ev==='SIGNED_IN'){ setTimeout(checkCert, 3000); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(resumeNext, 1200); } } }); await handleReturn(); refreshNotif(); setTimeout(syncPush, 2000); setTimeout(nudgeLoad, 3500); setTimeout(badgeCongrats, 5000); setTimeout(resumeNext, 1200); setInterval(()=>{ if(!document.hidden) refreshNotif(); },20000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshNotif(); }); } render(); maybeWelcome(); if(configured) setTimeout(openLinks, 600); if(configured){ loadFuel(); loadAnnc(); loadMeetPoints(); setTimeout(checkCert, 4000); setTimeout(loadFeed, 2500); setInterval(loadFeed, 60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) loadFeed(); }); } })();
 </script>
 </body>

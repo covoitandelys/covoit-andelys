@@ -5,7 +5,8 @@ self.addEventListener('fetch', () => {}); // nécessaire pour que l'appli soit i
 
 // Quel écran ouvrir selon le titre de la notification (même règle que notif_go côté serveur)
 function goUrl(t){ t=String(t||''); let m;
-  if(/^\s*☀️ À traiter|^\s*🌟/.test(t)) return './?go=admin';
+  if(/^\s*☀️ À traiter/.test(t)) return './?go=todo';
+  if(/^\s*🌟/.test(t)) return './?go=admin';
   if((m=/quelqu['’]un cherche (.+?) → (.+)$/i.exec(t))) return './?p=1&n=1&de='+encodeURIComponent(m[1].trim())+'&vers='+encodeURIComponent(m[2].trim());
   if((m=/^\s*🔔 Nouveau : (.+?) → (.+)$/.exec(t))) return './?de='+encodeURIComponent(m[1].trim())+'&vers='+encodeURIComponent(m[2].trim());
   if(/^\s*🔁 Ta série/.test(t)) return './?go=mestrajets';

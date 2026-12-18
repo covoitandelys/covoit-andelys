@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-18h'; let _vChk=0;
+const APP_V='2026-12-18i'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1253,9 +1253,15 @@ async function getTrip(id){ let t=tripsCache.find(x=>x.id===id); if(t) return t;
   if(data) tripsCache.push(data); return data; }
 async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Trajet introuvable');
   const d=new Date(t.depart_at), left=t.seats-(t.booked||0), url=tripUrl(id,'m'), mine=!!user&&t.driver_id===user.id, hh=hm(d).replace(':','h').replace(/^0(?=\d)/,''), txt=!mine?`🚗 Une place libre près de chez vous ! Un conducteur fait ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hh}. Il reste ${left} place${left>1?'s':''} à ${eur(t.price)}.\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`:`🚗 Je fais ${t.from_place} → ${t.to_place}${t.arrival_point?' · '+t.arrival_point:''}, ${dateTxt(d)} à ${hm(d).replace(':','h').replace(/^0(?=\d)/,'')}. Il me reste ${left} place${left>1?'s':''} à ${eur(t.price)} : partageons les frais !\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous cherche peut-être ce trajet. Réservez ici 👇`;
-  return shareWithImage({k:'trip',me:mine?1:0,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
+  const dd=d.toLocaleDateString('fr-FR',{weekday:'long'})+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'), pl=`${left} place${left>1?'s':''} à ${eur(t.price)}`;
+  const sms=mine?`Salut 👋 Je fais 🚗 ${t.from_place} → ${t.to_place} ${dd} à ${hh}, il me reste ${pl} 💶 Ça t'intéresse ? 👉 ${url}`:`Salut 👋 Il y a un covoiturage 🚗 ${t.from_place} → ${t.to_place} ${dd} à ${hh}, ${pl} 💶 Ça peut t'intéresser ? 👉 ${url}`;
+  return shareWithImage({sms,k:'trip',me:mine?1:0,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
 function shareNeed(de,vers,quand,j,js,h,c){ const url=demUrl({de,vers,j:j||'',js:(js||'').split(',').map(Number).filter(Boolean),h:(h||'').slice(0,5),c:c||'tous',n:1}).replace('s=a','s=m'), txt=`🙏 J'ai besoin de vous ! Je cherche quelqu'un qui fait ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites déjà ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : je serai prévenu(e) tout de suite et on partage les frais.\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet. Merci ! 👇`;
-  return shareWithImage({k:'need',me:1,de,vers,l1:quand||'',n:1}, txt, url); }
+  return shareWithImage({sms:`Salut 👋 Je cherche un covoiturage 🙋 ${de} → ${vers}${quand?' ('+quand+')':''}. Tu fais ce trajet ? 🚗 👉 ${url}`,k:'need',me:1,de,vers,l1:quand||'',n:1}, txt, url); }
+// Conducteur : partager la demande d'un passager (anonyme)
+function shareDemand(i){ const d=demandCache[i]; if(!d) return; const D=d.D, de=D.de||'Partout', vers=D.vers||'Partout', q=demWhen(D), url=demUrl({...D,n:1}).replace('s=a','s=m');
+  const txt=`🙋 ${D.n>1?D.n+' voisins cherchent':'Un voisin cherche'} un covoiturage ${de} → ${vers}${q?' ('+q+')':''}.\nVous faites ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : ${D.n>1?'ils seront prévenus':'il sera prévenu'} tout de suite et vous partagerez les frais.\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet. Merci ! 👇`;
+  return shareWithImage({sms:`Salut 👋 Quelqu'un cherche un covoiturage 🙋 ${de} → ${vers}${q?' ('+q+')':''}. Tu fais ce trajet ? 🚗 👉 ${url}`,k:'need',me:0,de,vers,l1:q,n:D.n||1}, txt, url); }
 const INV_TXT="Je fais du covoiturage avec Covoit' Andelys 🚗 : des trajets autour des Andelys, Vernon et Gaillon pour quelques euros. Inscription gratuite 👉";
 const invDone=()=>{ try{ return localStorage.getItem('covoit_inv_ok')==='1'; }catch(e){ return false; } };
 function invThanks(){ try{ localStorage.setItem('covoit_inv_ok','1'); }catch(e){} const b=$('#binv'); if(b){ b.classList.remove('shine'); b.innerHTML='🎉 Merci ! Inviter un autre ami'; } toast('🎉 Merci de faire grandir l\'appli !'); }
@@ -1271,7 +1277,8 @@ function inviteDraw(){ const S=1080, cv=document.createElement('canvas'); cv.wid
   c.font=`500 38px ${F}`; c.fillText('Les Andelys · Vernon · Gaillon et alentours',72,470);
   c.font=`700 40px ${F}`; let y=580; ['💶 Quelques euros le trajet','✋ Conducteurs et passagers du coin','🔔 Une alerte pour tes trajets','✅ Inscription gratuite'].forEach(l=>{ c.fillText(l,72,y); y+=72; });
   c.fillStyle='#fde68a'; fbRR(c,72,926,S-144,90,30); c.fill(); c.fillStyle='#78350f'; c.font=`800 44px ${F}`; c.textAlign='center'; c.fillText('👉 covoit-andelys.fr',S/2,986); c.textAlign='left'; return cv; }
-async function inviteFriend(){ const url=SITE+'?s=i', full=INV_TXT+' '+url;
+async function inviteFriend(go){ const url=SITE+'?s=i', full=INV_TXT+' '+url;
+  if(!go) return shareChoice(`Salut 👋 Je fais du covoiturage avec Covoit' Andelys 🚗 des trajets autour des Andelys, Vernon et Gaillon pour quelques euros. Inscription gratuite ✅ 👉 ${url}`,()=>inviteFriend(1));
   try{ const b=await new Promise(r=>inviteDraw().toBlob(r,'image/png')), f=new File([b],'covoit-andelys.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f],text:full})){ await navigator.share({files:[f],text:full}); return invThanks(); } }catch(e){ if(e?.name==='AbortError') return; }
   try{ if(navigator.share){ await navigator.share({title:"Covoit' Andelys",text:INV_TXT,url}); return invThanks(); } }catch(e){ if(e?.name==='AbortError') return; }
@@ -1292,7 +1299,12 @@ async function loadMoney(){ const el=$('#pmoney'); if(!el) return; const now=new
     el.innerHTML=`<b>💰 Mes trajets partagés</b><div style="font-size:30px;font-weight:800;color:var(--g);margin:4px 0">${eur(S(M,b=>b.tot))} <small style="font-size:15px;font-weight:600;color:var(--m)">ce mois-ci</small></div><div class="hint" style="margin:0">${pl(P.length,'trajet')} en covoiturage · <b>${eur(S(P,b=>b.tot))}</b> depuis le début</div><div class="hint" style="margin:6px 0 0;color:var(--g);font-weight:700">Voir mon historique ›</div>`; return; }
   el.onclick=null; el.style.cursor='default';
   el.innerHTML=`<b>💰 Mes frais partagés</b><div class="hint">Ton premier trajet partagé s'affichera ici 🚗</div><button class="btn small" onclick="go('offer')">➕ Proposer un trajet</button>`; }
-async function shareWithImage(o,txt,url){ const full=txt+'\n'+url; let copied=false;
+function smsOpen(t){ location.href=(isIOS()?'sms:&body=':'sms:?body=')+encodeURIComponent(t); }
+function shareChoice(sms,group){ window._shG=group; window._shS=sms;
+  sheet(`<h2>📤 Partager</h2><div class="hint">Où veux-tu l'envoyer ?</div>
+    <button class="btn" onclick="closeSheet();smsOpen(window._shS)">💬 Par SMS</button><div class="hint" style="text-align:center;margin:2px 0 8px">Texte court, à un ami, un collègue ou un voisin</div>
+    <button class="btn sec" onclick="closeSheet();window._shG()">📤 Groupes, WhatsApp, Facebook…</button><div class="hint" style="text-align:center;margin:2px 0 0">Avec l'image, pour les groupes</div>`); }
+async function shareWithImage(o,txt,url){ if(o.sms&&!o._go){ return shareChoice(o.sms,()=>shareWithImage({...o,_go:1},txt,url)); } const full=txt+'\n'+url; let copied=false;
   try{ await navigator.clipboard.writeText(full); copied=true; }catch(e){}
   try{ const cv=fbDraw(o), b=await new Promise(r=>cv.toBlob(r,'image/png')), f=new File([b],'covoit-andelys.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f],text:full})){ await navigator.share({files:[f],text:full}); if(copied) toast('Sur Facebook : appui long → Coller pour ajouter le texte'); return; } }catch(e){ if(e?.name==='AbortError') return; }
@@ -2641,7 +2653,7 @@ function welcomeInfo(){ const W=WELC; if(!W) return '';
     for(const t of W.tr){ const p=(t.bookings||[]).find(x=>x.status==='pending'); if(p) return `⏳ <b>${esc(p.passenger?.first_name||'Un passager')}</b> attend ta réponse pour ${esc(t.from_place)} → ${esc(t.to_place)}, ${wdl(t.depart_at)} à ${whm(t.depart_at)}.<br>${btn('Répondre',"goTo('demandes')")}`; }
     const t=W.tr[0]; if(t){ const n=(t.bookings||[]).filter(x=>x.status==='accepted').length, f=Math.max(0,t.seats-t.booked);
       return `🚗 Ton prochain trajet : <b>${wdl(t.depart_at)} à ${whm(t.depart_at)}</b>, ${esc(t.from_place)} → ${esc(t.to_place)} · ${n} passager${n>1?'s':''}, ${f} place${f>1?'s':''} libre${f>1?'s':''}.<br>${btn('Voir',"goTo('mestrajets')")}`; }
-    const d=PSTATS?.demandes||0; return `Une place libre dans ta voiture ? ${d>=5?`<b>${d} passagers</b> cherchent un trajet cette semaine.`:'Publie ton trajet en 1 minute.'}${tab==='offer'?'':`<br>${btn('🚗 Publier un trajet',"goTo('proposer')")}`}`; }
+    const d=window._demTotal||0; return `Une place libre dans ta voiture ? ${d>=1?`<b>${d} passager${d>1?'s':''}</b> ${d>1?'attendent':'attend'} un trajet.`:'Publie ton trajet en 1 minute.'}${tab==='offer'?'':`<br>${btn('🚗 Publier un trajet',"goTo('proposer')")}`}`; }
   const a=W.bk.find(x=>x.status==='accepted'), p=W.bk.find(x=>x.status==='pending');
   if(a) return `🧾 Ton prochain trajet : <b>${wdl(a.trip.depart_at)} à ${whm(a.trip.depart_at)}</b> avec ${esc(a.trip.driver?.first_name||'ton conducteur')}, ${esc(a.trip.from_place)} → ${esc(a.trip.to_place)}.<br>${btn('Voir',"goTo('resa')")}`;
   if(p) return `⏳ Ta demande pour ${esc(p.trip.from_place)} → ${esc(p.trip.to_place)}, ${wdl(p.trip.depart_at)}, attend la réponse de ${esc(p.trip.driver?.first_name||'ton conducteur')}.<br>${btn('Voir',"goTo('resa')")}`;
@@ -2655,7 +2667,7 @@ function welcomeHtml(){ if(!user||!me) return ''; const h=new Date().getHours(),
   if(!CL&&!me.is_admin) setTimeout(clRefresh,0);
   const I=me.is_admin||!CL?[]:CL, n=I.length, L=I.filter(t=>!t.ok), lat=todoLater(), x=L.find(t=>!(lat[t.k]>Date.now())), nt=x&&x.k==='notif';
   const td=x?`<div class="wtodo"${nt?' style="background:#fff7ed;border:2px solid #fb923c;border-radius:12px;padding:10px 12px;margin-top:10px"':''}><div class="wp">Ton profil : <b>${n-L.length}/${n}</b><i><b style="width:${Math.round((n-L.length)/n*100)}%"></b></i></div>
-    ${nt?`<div style="color:#9a3412"><b>⚠️ Fortement recommandé : ${x.t.charAt(0).toLowerCase()+x.t.slice(1)}</b></div><div class="why">${x.w}</div>`:`<div>${x.ic} <b>${fn?fn+', il te reste : ':''}</b>${x.t.charAt(0).toLowerCase()+x.t.slice(1)}</div><details><summary>Pourquoi c'est important ?</summary><div class="why">${x.w}</div></details>`}
+    ${nt?`<div style="color:#9a3412"><b>⚠️ Fortement recommandé : ${x.t.charAt(0).toLowerCase()+x.t.slice(1)}</b></div><div class="why">${x.h?x.h+' ':''}Sans elles, tu ne sais pas tout de suite quand on réserve, qu'on t'écrit ou qu'un trajet correspond : tu risques de rater ta place.</div>`:`<div>${x.ic} <b>${fn?fn+', il te reste : ':''}</b>${x.t.charAt(0).toLowerCase()+x.t.slice(1)}</div><details><summary>Pourquoi c'est important ?</summary><div class="why">${x.w}</div></details>`}
     <div class="wa">${x.go?`<button class="btn small" onclick="${x.go}">${x.b}</button>`:''}<button class="btn small sec" onclick="todoSnooze('${x.k}')">Plus tard</button></div></div>`:'';
   return `<div class="welc"><div class="wh">${h>=18||h<5?'Bonsoir':'Bonjour'}${fn?' '+fn:''} 👋</div><div>${WELC?welcomeInfo():'<span class="hint">…</span>'}</div>${td}</div>`; }
 function anncCar(){ clearInterval(_acT); const c=$('#acar'); if(!c||c.children.length<2) return; const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
@@ -3317,9 +3329,10 @@ async function loadDemand(){
   const el=$('#demand'); if(!el) return;
   if(!demandCache.length){ el.innerHTML=''; return; }
   const W=new Set(demandCache.flatMap(d=>d.who||[])), total=W.size||demandCache.reduce((n,d)=>n+Number(d.n),0), nt=demandCache.length, op=window._openDem, all=window._demAll; window._openDem=0; window._demAll=0;
-  const row=(d,i)=>`<div class="meta" style="flex-wrap:nowrap"><span style="flex:1;min-width:0"><b>${esc(d.D.de||'Partout')} ${d.D.r?'⇄':'→'} ${esc(d.D.vers||'Partout')}</b><br><small class="hint">${esc(demInfo(d.D))}</small></span><button class="btn small" style="flex:none;width:auto;margin:0" onclick="useDemand(${i})">Proposer</button></div>`;
+  const row=(d,i)=>`<div class="meta" style="flex-wrap:nowrap"><span style="flex:1;min-width:0"><b>${esc(d.D.de||'Partout')} ${d.D.r?'⇄':'→'} ${esc(d.D.vers||'Partout')}</b><br><small class="hint">${esc(demWhen(d.D))}${d.D.n?` · <span style="white-space:nowrap">👤 ${d.D.n} personne${d.D.n>1?'s':''}</span>`:''}</small></span><button class="btn small sec" style="flex:none;width:auto;margin:0 6px 0 0;padding-left:10px;padding-right:10px" aria-label="Partager cette demande" onclick="shareDemand(${i})">📤</button><button class="btn small" style="flex:none;width:auto;margin:0" onclick="useDemand(${i})">Proposer</button></div>`;
+  window._demTotal=total; const w=$('#welc'); if(w&&mode==='driver') w.innerHTML=welcomeHtml();
   el.innerHTML=`<details class="card dgrp" style="border:2px solid var(--g);padding:12px 14px" ${op||all?'open':''}><summary><b>🙋 ${total} personne${total>1?'s':''} · ${nt} demande${nt>1?'s':''}</b> · <span style="color:var(--g)">Voir</span></summary>
-    <div class="hint">Publie l'un de ces trajets : ${total>1?'ils seront prévenus':'la personne sera prévenue'} aussitôt.</div>
+    <div class="hint">🚗 <b>Tu fais l'un de ces trajets ?</b> Touche « Proposer » : ${total>1?'ils sont prévenus':'la personne est prévenue'} tout de suite.<br>📤 <b>Sinon, partage-le</b> : un collègue, un ami ou un voisin le fait peut-être. Merci pour ${total>1?'eux':'elle'} 💚</div>
     ${demandCache.slice(0,all?60:5).map(row).join('')}${!all&&nt>5?`<button class="btn sec" style="margin-top:10px" onclick="window._demAll=1;loadDemand()">Voir les ${nt-5} autre${nt-5>1?'s':''} demande${nt-5>1?'s':''}</button>`:''}</details>`;
   if(op) el.scrollIntoView({behavior:'smooth',block:'start'});
 }

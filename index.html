@@ -82,7 +82,7 @@ header{position:relative}.hchat{position:absolute;top:16px;right:14px;width:46px
 .hook .hkb{display:block;width:100%;margin-top:12px;font-size:16px}.hook .hkf{text-align:center;font-size:12.5px;margin-top:4px;color:#047857}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 4px}.steps div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #d1fae5}.steps span{display:block;font-size:22px}.steps b{display:block;font-size:12.5px;color:#065f46}.steps small{display:block;font-size:11px;color:var(--m);line-height:1.3;margin-top:2px}
 .hist{margin-top:12px}.hist p{margin:4px 0 0}.hist .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.soc{display:flex;gap:14px;justify-content:center;align-items:center;margin-top:10px}.soc a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--t);font-weight:700;font-size:13px}.soc img{width:34px;height:34px}
+.soc{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:10px}.soc a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--t);font-weight:700;font-size:13px}.soc img{width:40px;height:40px}
 .spread{background:#fff;border:1px solid var(--b);border-radius:14px;padding:12px;margin:16px 4px 0;text-align:center}
 .alrt{display:block;width:calc(100% - 8px);margin:0 4px 10px;background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .welc{position:relative;background:#fff;border:1px solid #a7f3d0;border-left:5px solid var(--g);border-radius:14px;padding:12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.45}
@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-18e'; let _vChk=0;
+const APP_V='2026-12-18f'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -3223,7 +3223,7 @@ async function showMeetMap(id, t){ try{ await loadLeaflet(); }catch(e){ return; 
 /* ======== Accueil des nouveaux membres & profil à compléter ======== */
 const FB_URL = 'https://www.facebook.com/share/1FZ1LfJeSh/';
 const IG_URL='https://www.instagram.com/covoitandelys';
-function socHtml(){ return `<div class="soc"><a href="${FB_URL}" target="_blank" rel="noopener" onclick="try{localStorage.setItem('covoit_fb','1')}catch(e){}"><img src="fb.png" alt="Facebook">Facebook</a><a href="${IG_URL}" target="_blank" rel="noopener"><img src="ig.png" alt="Instagram">Instagram</a></div>`; }
+function socHtml(){ return `<div class="soc"><a href="${FB_URL}" aria-label="Page Facebook Covoit' Andelys" target="_blank" rel="noopener" onclick="try{localStorage.setItem('covoit_fb','1')}catch(e){}"><img src="fb.png" alt="Facebook"></a><a href="${IG_URL}" aria-label="Instagram @covoitandelys" target="_blank" rel="noopener"><img src="ig.png" alt="Instagram"></a></div>`; }
 function openFB(){ try{ localStorage.setItem('covoit_fb','1'); }catch(e){} window.open(FB_URL,'_blank'); }
 const fbDone = () => { try{ return localStorage.getItem('covoit_fb')==='1'; }catch(e){ return false; } };
 const fbAsked = () => { try{ return !!localStorage.getItem('covoit_fb'); }catch(e){ return true; } };

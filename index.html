@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-18m'; let _vChk=0;
+const APP_V='2026-12-19a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -896,7 +896,7 @@ async function render(){
       <div class="card" style="display:flex;align-items:center;gap:14px">${(me?.avatar_url?`<img src="${esc(me.avatar_url)}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;flex:none">`:av(me?.first_name, null, 56))}
         <div style="flex:1;min-width:0"><b style="font-size:19px">${esc(me?.first_name||'')}</b>${me?.verified?' <span class="tag t-ok">✓ Vérifié</span>':''}${me?.tester==='oui'?' <span class="tag" style="background:#fef9c3;color:#854d0e">🌟 Testeur</span>':''}${me?.created_at?`<br><small style="color:var(--m)">${sinceText(me.created_at)}</small>`:''}</div>
         ${me?.is_admin?'<button class="btn small sec" style="flex:none;margin:0" onclick="openAdmin()">🛠️ Admin</button>':''}</div>
-      <div class="ptiles"><button class="ptile" onclick="psecGo('sec-alert','alerts')"><i>🔍</i>Mes alertes<small id="talert">…</small></button><button class="ptile" onclick="openTeam()"><i>💬</i>Écrire à l'équipe<small>réponse rapide</small><b id="tbadge"></b></button><button class="ptile" id="ptn" onclick="psecGo('sec-notif','nbtn')"><i>🔔</i>Notifications<small id="tnotif">…</small></button></div>
+      <div class="ptiles"><button class="ptile" onclick="psecGo('sec-alert','alerts')"><i>🔍</i>Mes alertes<small id="talert">…</small></button><button class="ptile" onclick="openTeam()"><i>💬</i>Écrire à l'équipe<small>réponse rapide</small><b id="tbadge"></b></button><button class="ptile" id="ptn" onclick="notifTile()"><i>🔔</i>Notifications<small id="tnotif">…</small></button></div>
       <div class="card" id="pmoney" style="cursor:pointer" onclick="openStats()"><b>💰 Mes frais partagés</b><div class="hint">Chargement…</div></div>
       <div id="progress"></div>
       ${shareCard()}
@@ -934,13 +934,17 @@ async function render(){
         <button class="btn" id="ntest" style="display:none" onclick="testPush(this)">🧪 M'envoyer une notification de test</button>
         ${BATTERY_HELP}
         <button class="btn sec" id="ibtn" onclick="installApp()">📲 Installer l'appli sur mon téléphone</button>
-        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:12px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label><div style="text-align:center;margin-top:14px"><button class="link" id="noff" style="display:none;color:var(--m);font-size:13px" onclick="offPushSheet()">🔕 Désactiver les notifications</button></div></details>
+        <div style="margin-top:14px;font-weight:700;color:var(--t)">Je choisis ce que je reçois :</div>
+        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" style="width:22px;height:22px;flex:none;margin-top:1px" ${(me?.notif_off||[]).includes('drv')?'':'checked'} onchange="setNotifPref('drv',this)"> <span><b>🙋 Des passagers cherchent mon trajet</b><br><small style="color:var(--m)">Pour les conducteurs : quand quelqu'un cherche un trajet que tu as déjà fait (1 fois par semaine au maximum).</small></span></label>
+        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" style="width:22px;height:22px;flex:none;margin-top:1px" ${(me?.notif_off||[]).includes('relance')?'':'checked'} onchange="setNotifPref('relance',this)"> <span><b>🔔 Rappel la veille pour mon alerte</b><br><small style="color:var(--m)">Si un trajet correspond à ton alerte demain et que tu n'as pas encore réservé.</small></span></label>
+        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>💬 Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label>
+        <div class="hint" style="margin-top:10px">✅ Toujours envoyés : demandes et réponses de réservation, messages, rappel avant un trajet réservé, annulations, trajets publiés pour tes alertes.</div><div style="text-align:center;margin-top:14px"><button class="link" id="noff" style="display:none;color:var(--m);font-size:13px" onclick="offPushSheet()">🔕 Désactiver les notifications</button></div></details>
       <details class="card dgrp psec" id="sec-alert" ontoggle="psecT(this)"><summary><b>🔍 Mes alertes trajet</b> <small style="color:var(--m);font-weight:400">· <span id="asum">…</span></small></summary><div id="alerts"><div class="hint">Chargement…</div></div><button class="btn sec small" onclick="openAlert()">+ Créer une alerte</button></details>
       <details class="card dgrp psec" id="sec-help" ontoggle="psecT(this)"><summary><b>❓ Aide</b> <small style="color:var(--m);font-weight:400">· questions, problème</small></summary>${infoCard().replace('<div class="card">','<div>')}<button class="btn sec" onclick="openBug()">🐞 Signaler un problème technique</button>${legalLinks()}<div class="hint" style="text-align:center">Version ${APP_V} · Connecté avec ${esc(user.email)}</div></details>
       <button class="btn sec" onclick="logout()">Se déconnecter</button><div style="text-align:center;margin:6px 0 20px"><button class="link" style="color:#b91c1c" onclick="askDeleteAccount()">Supprimer mon compte</button></div>`;
     (window._psec||[]).forEach(id=>{ const d=document.getElementById(id); if(d) d.open=true; });
     $('#pav').onchange=e=>{ if(e.target.files[0]) uploadAvatar(e.target.files[0]); }; loadPartnerSpace(); loadTester();
-    loadVerifCard(); pushState().then(()=>{ const n=$('#nsum'); const on=$('#ntest')&&$('#ntest').style.display!=='none'; if(n) n.textContent=on?'✅ activées':'⚠️ désactivées'; const tn=$('#tnotif'); if(tn) tn.innerHTML=on?'✅ activées':'<span style="color:#c2410c;font-weight:700">🔕 désactivées · Activer</span>'; const pt=$('#ptn'); if(pt&&!on){ pt.style.background='#fff7ed'; pt.style.borderColor='#fb923c'; } }); loadAlerts().then(()=>{ const a=$('#asum'), n=document.querySelectorAll('#alerts .meta, #alerts .card, #alerts li').length; if(a) a.textContent=n?n+' alerte'+(n>1?'s':''):'aucune'; const ta=$('#talert'); if(ta) ta.textContent=n?n+' active'+(n>1?'s':''):'aucune'; }); loadMoney(); loadProgress();
+    loadVerifCard(); pushState().then(()=>{ if(!('PushManager' in window)) notifLabels(false); }); loadAlerts().then(()=>{ const a=$('#asum'), n=document.querySelectorAll('#alerts .meta, #alerts .card, #alerts li').length; if(a) a.textContent=n?n+' alerte'+(n>1?'s':''):'aucune'; const ta=$('#talert'); if(ta) ta.textContent=n?n+' active'+(n>1?'s':''):'aucune'; }); loadMoney(); loadProgress();
   }
 }
 
@@ -2334,7 +2338,7 @@ async function pushState(){
     st.innerHTML = isIOS() && !isStandalone() ? 'Sur iPhone : installe d\'abord l\'appli (bouton ci-dessous), puis ouvre-la depuis l\'écran d\'accueil pour activer les notifications.' : 'Ton navigateur ne permet pas les notifications.';
     bt.style.display='none'; return; }
   const reg = swReg || await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
-  if($('#ntest')) $('#ntest').style.display=sub && Notification.permission==='granted'?'':'none';
+  if($('#ntest')) $('#ntest').style.display=sub && Notification.permission==='granted'?'':'none'; notifLabels(!!(sub && Notification.permission==='granted'));
   if(sub && Notification.permission==='granted'){ st.innerHTML=''; bt.style.display='none'; if($('#noff')) $('#noff').style.display=''; }
   else if(Notification.permission==='denied'){ st.innerHTML='Les notifications sont bloquées. Autorise-les dans les réglages du navigateur (🔒 à gauche de l\'adresse → Notifications).'; bt.style.display='none'; }
 }
@@ -2357,9 +2361,17 @@ async function syncPush(){ try{
   if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(VAPID_PUBLIC)});
   const j = sub.toJSON(); await sb.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
 }catch(_){} }
+// État des notifications : titre de la section, case verte / rouge du Profil, carte de l'accueil
+let _nOn=null;
+function notifLabels(on){ const n=$('#nsum'); if(n) n.textContent=on?'✅ activées':'⚠️ désactivées';
+  const tn=$('#tnotif'); if(tn) tn.innerHTML=on?'<span style="color:#15803d;font-weight:700">🔔 activées</span>':'<span style="color:#b91c1c;font-weight:700">🔕 désactivées · Activer</span>';
+  const pt=$('#ptn'); if(pt){ pt.style.background=on?'#f0fdf4':'#fef2f2'; pt.style.borderColor=on?'#22c55e':'#ef4444'; }
+  if(_nOn!==null&&_nOn!==on&&typeof clRefresh==='function') clRefresh(); _nOn=on; }
+async function notifOn(){ await enablePush(); const on=await pushState(); if(typeof clRefresh==='function') clRefresh(); if(Notification.permission==='granted') setTimeout(()=>goProf('sec-notif','ntest'),400); }
+function notifTile(){ if(_nOn) return offPushSheet(); const x=notifItem(); if(x&&x.go==='notifOn()') return notifOn(); psecGo('sec-notif','nbtn'); }
 function offPushSheet(){ sheet(`<h2>🔕 Désactiver les notifications ?</h2><div class="note warn">Tu ne seras plus prévenu des <b>demandes de réservation</b>, des réponses ni des messages. Les demandes sans réponse expirent.</div><button class="btn" onclick="closeSheet()">Garder les notifications</button><button class="btn sec" onclick="closeSheet();disablePush()">Désactiver quand même</button>`); }
 async function disablePush(){ try{ localStorage.setItem('covoit_push_off','1'); }catch(_){} const reg=swReg||await navigator.serviceWorker.ready; const sub=await reg.pushManager.getSubscription();
-  if(sub){ await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } toast('Notifications désactivées'); render(); }
+  if(sub){ await sb.rpc('remove_push_sub',{p_endpoint:sub.endpoint}); await sub.unsubscribe(); } toast('Notifications désactivées'); if(tab==='profile'){ await pushState(); if($('#nbtn')) $('#nbtn').style.display=''; if($('#noff')) $('#noff').style.display='none'; } else render(); if(typeof clRefresh==='function') clRefresh(); }
 function ibarGet(){ try{ return JSON.parse(localStorage.getItem('ibar2')||'{"n":0,"until":0,"inst":false}'); }catch(e){ return {n:0,until:0,inst:false}; } }
 function ibarSet(o){ try{ localStorage.setItem('ibar2',JSON.stringify(o)); }catch(e){} }
 function installBanner(){ try{ if(isStandalone()){ const o=ibarGet(); if(!o.inst) ibarSet({...o,inst:true}); return; }
@@ -2507,6 +2519,7 @@ async function doWarn(id,btn){ const m=$('#wmsg').value.trim(); if(m.length<5) r
 
 /* ======== Bulles d'activité de la communauté ======== */
 let FEEDQ=[], feedBusy=false, feedTimer=null;
+async function setNotifPref(k,el){ const on=el.checked; const {data,error}=await sb.rpc('set_notif_pref',{p_key:k,p_on:on}); if(error){ el.checked=!on; return toast('⚠️ Pas enregistré : '+errMsg(error)); } if(me) me.notif_off=data||[]; toast(on?'✅ Activé':'🔕 Tu ne recevras plus ce type de message'); }
 function feedOn(){ try{ return localStorage.getItem('covoit_feed')!=='off'; }catch(e){ return true; } }
 function setFeed(cb){ try{ localStorage.setItem('covoit_feed', cb.checked?'on':'off'); }catch(e){} toast(cb.checked?'Bulles d\'activité activées':'Bulles d\'activité désactivées'); }
 async function loadFeed(){
@@ -3261,7 +3274,7 @@ function notifItem(){ const fb=inFB(), ios=isIOS()&&!isStandalone(), napi='Notif
   if(fb) return {...base,t:'Ouvrir l\'appli dans Chrome',w:hf,h:hf};
   if(ios) return {...base,t:'Installer l\'appli sur ton iPhone',w:hi+' '+w,h:hi,b:'📲 Comment installer',go:'installApp()'};
   if(den) return {...base,t:'Débloquer les notifications',w:hd+' '+w,h:hd,b:'🔔 Voir comment',go:"goTo('notifs')"};
-  return {...base,t:'Activer les notifications',b:'🔔 Activer maintenant',go:'enablePush().then(clRefresh)'}; }
+  return {...base,t:'Activer les notifications',b:'🔔 Activer maintenant',go:'notifOn()'}; }
 async function checklistItems(role){ const items=[], drv=role!=='passenger', pax=role!=='driver';
   const n=notifItem(); if(n) items.push(n);
   items.push({k:'badge',ic:'🪪',t:'Obtenir le badge ✓ Vérifié',d:'Les membres acceptent plus volontiers. Documents supprimés après contrôle',w:'Les conducteurs et les passagers acceptent plus facilement un membre vérifié : c\'est un gage de confiance pour tout le monde.',ok:!!me?.verified,b:'🪪 Demander mon badge',go:"goTo('badge')"},
@@ -3284,7 +3297,7 @@ function notifAskHtml(ctx,name){ const x=notifItem(); if(!x||x.ok) return '';
     resa1:`Ta place est réservée 🎉 Avec les notifications, tu reçois <b>tout de suite</b> les messages de ${nm} et les changements de dernière minute.`,
     pub:`Ton trajet est en ligne 🚗 Avec les notifications, tu sais <b>tout de suite</b> quand un passager réserve ou t'écrit.`,
     alerte:`Avec les notifications, tu es prévenu(e) <b>dès qu'un trajet correspond</b>, avant que les places partent.`}[ctx]||'';
-  const how=x.k==='notif'&&x.go==='enablePush().then(clRefresh)'?`<button class="btn" style="margin-top:12px" onclick="enablePush().then(()=>{closeSheet();clRefresh();})">🔔 Activer les notifications</button>`
+  const how=x.k==='notif'&&x.go==='notifOn()'?`<button class="btn" style="margin-top:12px" onclick="enablePush().then(()=>{closeSheet();clRefresh();})">🔔 Activer les notifications</button>`
     : x.go?`<div class="hint" style="margin-top:10px">${x.h||''}</div><button class="btn" style="margin-top:10px" onclick="closeSheet();${x.go}">${x.b}</button>`:`<div class="hint" style="margin-top:10px">${x.h||''}</div>`;
   return `<div class="note" style="background:#fff7ed;border:2px solid #fb923c;border-left-width:6px"><b style="color:#9a3412;font-size:16px">🔔 Active les notifications pour ne rien rater</b><div style="margin-top:6px">${why}</div><div class="hint" style="margin-top:6px">Sans elles, tu reçois seulement un e-mail, parfois en retard ou dans les spams.</div>${how}</div>`; }
 function notifAsk(ctx,name,delay){ if(!user||!notifAskHtml(ctx,name)) return false; setTimeout(()=>{ const h=notifAskHtml(ctx,name); if(h) sheet(`<h2>Encore une chose 👇</h2>${h}<button class="link" style="display:block;margin:12px auto 0" onclick="closeSheet()">Plus tard</button>`); },delay||700); return true; }

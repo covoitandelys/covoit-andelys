@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-19a'; let _vChk=0;
+const APP_V='2026-12-19b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -344,7 +344,7 @@ const configured = !SUPABASE_URL.startsWith('COLLE');
 const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 let notif = {new_bookings:0, unread:{}};
 let mode = (()=>{try{return localStorage.getItem('covoit_mode')||'passenger'}catch(e){return 'passenger'}})();
-let user = null, me = null, tab = mode==='driver' ? 'offer' : 'search', filter = (()=>{ try{ const f=JSON.parse(localStorage.getItem('covoit_last_search')||'null'); if(f&&Date.now()-f.ts<864e5&&!/[?&](de|vers|t|p)=/.test(location.search)){ delete f.ts; if(f.date&&f.date<new Date().toISOString().slice(0,10)) f.date=''; return f; } }catch(e){} return {from:'', to:'', date:'', period:'7'}; })(), chatTimer = null;
+let user = null, me = null, tab = mode==='driver' ? 'offer' : 'search', filter = (()=>{ try{ const f=JSON.parse(localStorage.getItem('covoit_last_search')||'null'); if(f&&Date.now()-f.ts<864e5&&!/[?&](de|vers|t|p|d)=/.test(location.search)){ delete f.ts; if(f.date&&f.date<new Date().toISOString().slice(0,10)) f.date=''; return f; } }catch(e){} return {from:'', to:'', date:'', period:'7'}; })(), chatTimer = null;
 
 async function loadMe(){
   const { data:{ session } } = await sb.auth.getSession();
@@ -1302,12 +1302,18 @@ async function loadMoney(){ const el=$('#pmoney'); if(!el) return; const now=new
     el.innerHTML=`<b>💰 Mes trajets partagés</b><div style="font-size:30px;font-weight:800;color:var(--g);margin:4px 0">${eur(S(M,b=>b.tot))} <small style="font-size:15px;font-weight:600;color:var(--m)">ce mois-ci</small></div><div class="hint" style="margin:0">${pl(P.length,'trajet')} en covoiturage · <b>${eur(S(P,b=>b.tot))}</b> depuis le début</div><div class="hint" style="margin:6px 0 0;color:var(--g);font-weight:700">Voir mon historique ›</div>`; return; }
   el.onclick=null; el.style.cursor='default';
   el.innerHTML=`<b>💰 Mes frais partagés</b><div class="hint">Ton premier trajet partagé s'affichera ici 🚗</div>${mode==='driver'?`<button class="btn small" onclick="go('offer')">➕ Proposer un trajet</button>`:`<button class="btn small" onclick="go('search')">🔎 Chercher un trajet</button>`}`; }
+const _SL={};
+async function shortUrl(u){ try{ const m=/^(https?:\/\/)?covoit-andelys\.fr\/\?(.+)$/.exec(u||''); if(!m||!sb) return u; const p=new URLSearchParams(m[2]); if(p.has('d')) return u;
+  const keep=new URLSearchParams(); ['s','g'].forEach(k=>{ if(p.has(k)){ keep.set(k,p.get(k)); p.delete(k); } }); const q=p.toString(); if(q.length<28||!/^(t|p|de|vers|go|r|j)=/.test(q)) return u;
+  let c=_SL[q]; if(!c){ const {data,error}=await sb.rpc('short_link',{p_q:q}); if(error||!data) return u; c=_SL[q]=data; } const k=keep.toString(); return (m[1]||'')+'covoit-andelys.fr/?d='+c+(k?'&'+k:''); }catch(e){ return u; } }
+async function shortenAll(t){ if(!t) return t; let s=String(t); const L=[...new Set((s.match(/(https?:\/\/)?covoit-andelys\.fr\/\?[^\s<>"'`]+/g)||[]).map(u=>u.replace(/[).,!]+$/,'')))].sort((a,b)=>b.length-a.length);
+  for(const u of L){ const v=await shortUrl(u); if(v!==u) s=s.split(u).join(v); } return s; }
 function smsOpen(t){ location.href=(isIOS()?'sms:&body=':'sms:?body=')+encodeURIComponent(t); }
 function shareChoice(sms,group){ window._shG=group; window._shS=sms;
   sheet(`<h2>📤 Partager</h2><div class="hint">Où veux-tu l'envoyer ?</div>
     <button class="btn" onclick="closeSheet();smsOpen(window._shS)">💬 Par SMS</button><div class="hint" style="text-align:center;margin:2px 0 8px">Texte court, à un ami, un collègue ou un voisin</div>
     <button class="btn sec" onclick="closeSheet();window._shG()">📤 Groupes, WhatsApp, Facebook…</button><div class="hint" style="text-align:center;margin:2px 0 0">Avec l'image, pour les groupes</div>`); }
-async function shareWithImage(o,txt,url){ if(o.sms&&!o._go){ return shareChoice(o.sms,()=>shareWithImage({...o,_go:1},txt,url)); } const full=txt+'\n'+url; let copied=false;
+async function shareWithImage(o,txt,url){ if(!o._sh){ [txt,url]=await Promise.all([shortenAll(txt),shortUrl(url)]); o={...o,_sh:1,sms:o.sms?await shortenAll(o.sms):o.sms}; } if(o.sms&&!o._go){ return shareChoice(o.sms,()=>shareWithImage({...o,_go:1},txt,url)); } const full=txt+'\n'+url; let copied=false;
   try{ await navigator.clipboard.writeText(full); copied=true; }catch(e){}
   try{ const cv=fbDraw(o), b=await new Promise(r=>cv.toBlob(r,'image/png')), f=new File([b],'covoit-andelys.png',{type:'image/png'});
     if(navigator.canShare&&navigator.canShare({files:[f],text:full})){ await navigator.share({files:[f],text:full}); if(copied) toast('Sur Facebook : appui long → Coller pour ajouter le texte'); return; } }catch(e){ if(e?.name==='AbortError') return; }
@@ -1342,7 +1348,10 @@ function applyDem(){ const P=window._demPend; if(!P||!$('#of')) return; window._
   box.innerHTML=`🙋 <b>Demande : ${esc(a||'Partout')} ${m==='ar'?'⇄':'→'} ${esc(b||'Partout')}</b><br>${esc(demInfo(D,m==='ar'?'':m))}`; $('#ohab')?.before(box);
   const chk=()=>{ if($('#of').value!==a||$('#ot').value!==b) $('#odemb')?.remove(); }; $('#of').addEventListener('change',chk); $('#ot').addEventListener('change',chk);
   window.scrollTo({top:0,behavior:'smooth'}); if(!h) toast('Choisis ton heure de départ'); }
-async function openLinks(){ const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
+async function openLinks(){ const q0=new URLSearchParams(location.search);
+  if(q0.get('d')){ let r=null; try{ const {data}=await sb.rpc('resolve_link',{p_code:q0.get('d')}); r=data; }catch(e){} q0.delete('d'); const rest=q0.toString();
+    history.replaceState(null,'',location.pathname+(r||rest?'?'+[r,rest].filter(Boolean).join('&'):'')); if(!r) toast('Ce lien n\'est plus valide : cherche ton trajet ici 👇'); }
+  const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
   if(q.get('go')){ const g=q.get('go'); if(g==='alerte'&&(de||ve)) filter={...filter,from:de||'',to:ve||''}; history.replaceState(null,'',location.pathname); if(user||['chercher','bug'].includes(g)) return goTo(g); setNext({type:'go',go:g}); toast('Connecte-toi pour continuer'); tab='profile'; return render(); }
   if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } setNext({type:'chat'}); toast('Connecte-toi pour lire le message de l\'équipe'); tab='profile'; return render(); }
   if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
@@ -1961,10 +1970,11 @@ const CM={
 async function igCopy(){ const t=igCaption(window._fb?.o?.t); try{ await navigator.clipboard.writeText(t); toast('📸 Légende Instagram copiée ('+t.length+'/2200)'); }catch(e){ toast('Copie impossible'); } }
 async function cmCopy(){ const t=CM[window._fb?.ck]||CM.sun; try{ await navigator.clipboard.writeText(t); toast('💬 Commentaire copié : colle-le sous ton post'); }catch(e){ toast('Copie impossible'); } }
 const IGBTN=`<button class="btn sec" onclick="igCopy()">📸 Copier la légende Instagram</button><button class="btn sec" onclick="cmCopy()">💬 Copier le commentaire</button><div class="hint">Instagram : publie la ou les images, puis colle la légende (sans liens, avec « lien dans la bio »). Le commentaire se colle sous ton post, sur Facebook comme sur Instagram.</div>`;
-function fbImg(o){
+async function fbImg(o){ o={...o,t:await shortenAll(o.t)}; const lk=((o.t||'').match(/https?:\/\/covoit-andelys\.fr\/\?\S+/)||[SITE])[0];
+  window._fbSms=o.k==='trip'?`Salut 👋 Covoiturage dispo 🚗 ${o.de} → ${o.vers}${o.l1?' ('+o.l1+')':''}. Ça t'intéresse ? Réserve ta place 👉 ${lk}`:`Salut 👋 Quelqu'un cherche un covoiturage 🙋 ${o.de} → ${o.vers}${o.l1?' ('+o.l1+')':''}. Tu fais ce trajet ? 🚗 👉 ${lk}`;
   const cv=fbDraw(o); window._fb={o,cv,ck:o.k==='trip'?'trips':'needs'}; const G=[]; window._fbArgs=[o.de,o.vers,false,'']; setTimeout(()=>fbGroupsBlock(o.de,o.vers,false,''),50);
   sheet(`<h2>🖼️ Post Facebook</h2><img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block">
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>${IGBTN}
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager l'image</button>${IGBTN}<button class="btn sec" onclick="smsOpen(window._fbSms)">💬 Par SMS (texte court, sans image)</button>
     <div class="hint">Choisis Facebook, puis le groupe. Dans la publication, <b>appuie longuement → Coller</b> pour ajouter le texte.</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <div class="note warn" style="margin-top:10px">📏 Règle d'or : <b>1 post par groupe et par semaine maximum</b>, sinon les admins peuvent exclure la page.</div>
@@ -2033,6 +2043,14 @@ function wkText(k,R,city){ const C=city&&city!=='Toutes', at=C?` autour de ${cit
   if(k==='reg') return `Bonjour à tous 👋\n\n🔁 ${one?'Un trajet régulier':'Des trajets réguliers'}${at} cette semaine : idéal pour aller au travail, en cours ou à la gare !\n\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n')}\n\nRéservez une fois ou toute la semaine, directement dans l'appli. Inscription gratuite.`+end;
   if(k==='needs') return `Bonjour à tous 👋\n\n🙏 ${one?(R[0].n>1?'Ils ont':'Un voisin a'):'Ils ont'} besoin de vous${at} !\n${one?'':'Ces voisins cherchent quelqu\'un pour les emmener cette semaine :\n'}\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n')}\n\n🚗 Vous faites déjà l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.`+end;
   return `Bonjour à tous 👋\n\n🔎 Ces trajets sont recherchés${at} cette semaine, mais aucun conducteur ne les propose encore :\n\n${R.map(r=>`• ${r.de} → ${r.vers} (cherché ${r.n} fois)\n👉 ${demUrl({de:r.de,vers:r.vers})}`).join('\n')}\n\n🚗 Vous faites l'un de ces trajets ? Touchez son lien : le départ et l'arrivée sont déjà remplis, il ne reste qu'à choisir le jour et l'heure. Publiez-le en 1 minute sur Covoit' Andelys et partagez vos frais d'essence : des voisins l'attendent.`+end; }
+async function wkSms(K,R,T,N,city){ const at=city&&city!=='Toutes'?` autour de ${city}`:' autour des Andelys', pl=(n,a,b)=>n+' '+(n>1?b:a);
+  const one=['trips','reg','needs'].includes(K)&&R.length===1?R[0]:null, np=R.reduce((a,r)=>a+(+r.n||1),0), lk=await shortUrl(one?(K==='trips'||K==='reg'?routeUrl(one.de,one.vers,'a',one.h):demUrl(one.D||{de:one.de,vers:one.vers})):SITE+'?s=a');
+  if(K==='sun') return `Salut 👋 Cette semaine sur Covoit' Andelys : ${[T.length?pl(T.length,'trajet proposé','trajets proposés'):'',N.length?pl(N.length,'demande','demandes'):''].filter(Boolean).join(' et ')}${at} 🚗 Il y a peut-être le tien 👉 ${lk}`;
+  if(one&&K!=='needs') return `Salut 👋 Covoiturage dispo cette semaine 🚗 ${one.de} → ${one.vers}${one.sub?' ('+one.sub+')':''}. Ça t'intéresse ? Réserve ta place 👉 ${lk}`;
+  if(one) return `Salut 👋 Quelqu'un cherche un covoiturage 🙋 ${one.de} → ${one.vers}${one.sub?' ('+one.sub+')':''}. Tu fais ce trajet ? 🚗 👉 ${lk}`;
+  if(K==='trips'||K==='reg') return `Salut 👋 Cette semaine sur Covoit' Andelys : ${pl(R.length,K==='reg'?'trajet régulier':'trajet',K==='reg'?'trajets réguliers':'trajets')} avec des places libres${at} 🚗 Il y a peut-être le tien 👉 ${lk}`;
+  if(K==='needs') return `Salut 👋 Cette semaine, ${pl(np,'voisin cherche','voisins cherchent')} un covoiturage${at} 🙋 Tu fais peut-être le même trajet ? 🚗 👉 ${lk}`;
+  return `Salut 👋 Ces trajets sont recherchés${at} et personne ne les propose encore 🔎 Tu en fais peut-être un ? 🚗 👉 ${lk}`; }
 function wkSun(T,N,city){ const C=city&&city!=='Toutes', at=C?` autour de ${city}`:'';
   const tl=T.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n'), nl=N.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n');
   return `Bonjour à tous 👋\n\n`+(T.length?`🚗 ${T.length===1?'Une place libre':'Des places libres'}${at||' près de chez vous'} cette semaine !\n\n${tl}\n\n`:'')
@@ -2049,14 +2067,14 @@ async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h
   const NONE={sun:'trajet ni demande',trips:'ligne de trajet',reg:'trajet régulier',needs:'demande sans trajet',srch:'recherche sans résultat'}[K];
   if(!rows.length) return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="note" style="margin-top:10px">Aucun(e) ${NONE} ${WK.city!=='Toutes'?'pour '+esc(WK.city):''} cette semaine.</div><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
   const sT=K==='sun'?(D.trips||[]).filter(r=>wkIn(r,WK.city)):[], sN=K==='sun'?(D.needs||[]).filter(r=>wkIn(r,WK.city)):[];
-  const t=K==='sun'?wkSun(sT,sN,WK.city):wkText(K,rows,WK.city); window._wkTxt=t;
+  const t=await shortenAll(K==='sun'?wkSun(sT,sN,WK.city):wkText(K,rows,WK.city)); window._wkTxt=t; window._wkSms=await wkSms(K,rows,sT,sN,WK.city);
   if(rows.length===1&&K!=='srch'&&K!=='sun') return sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<div class="hint" style="margin-top:10px">Une seule ligne : message texte avec lien, sans image.</div><textarea rows="11" style="width:100%">${esc(t)}</textarea>
-      <button class="btn" onclick="wkShareTxt()">📤 Partager</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
+      <button class="btn" onclick="wkShareTxt()">📤 Groupes, WhatsApp, Facebook…</button><button class="btn sec" onclick="smsOpen(window._wkSms)">💬 Par SMS (texte court)</button><button class="btn sec" onclick="wkCopyTxt()">📋 Copier</button><button class="btn sec" onclick="closeSheet()">← Retour</button>`);
   const cv=K==='sun'?fbDrawList(sT.length?'trips':'needs',sT.length?sT:sN,WK.city,D.nSearch):fbDrawList(K,rows,WK.city,D.nSearch), cv2=K==='sun'&&sT.length&&sN.length?fbDrawList('needs',sN,WK.city,D.nSearch):null;
   window._fb={o:{t,k:'semaine'},cv,cv2,ck:{sun:'sun',trips:'trips',reg:'trips',needs:'needs',srch:'srch'}[K]}; window._fbArgs=['','',true,WK.city]; setTimeout(()=>fbGroupsBlock('','',true,WK.city),50);
   const when={sun:'dimanche matin, vers 10 h',trips:'dimanche matin',reg:'en semaine, si besoin',needs:'dimanche matin',srch:'dimanche soir, vers 18 h'}[K];
   sheet(`<h2>📅 Posts de la semaine</h2>${tabs}<img src="${cv.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">${cv2?`<img src="${cv2.toDataURL('image/png')}" style="width:100%;border-radius:14px;display:block;margin-top:10px">`:''}
-    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager ${cv2?'les 2 images':'l\'image'}</button>${IGBTN}<button class="btn sec" onclick="wkShareTxt()">💬 Partager seulement le texte (WhatsApp…)</button>
+    <button class="btn" style="margin-top:12px" onclick="fbShare()">📤 Copier le texte et partager ${cv2?'les 2 images':'l\'image'}</button>${IGBTN}<button class="btn sec" onclick="smsOpen(window._wkSms)">💬 Par SMS (texte court, sans image)</button><button class="btn sec" onclick="wkShareTxt()">📝 Partager seulement le texte (WhatsApp…)</button>
     <div class="hint">${WK.city==='Toutes'?`Publie-le sur <b>ta page</b> (${when}), puis partage le post de la page dans <b>1 groupe</b> cette semaine.`:'Choisis Facebook, puis le groupe. Dans la publication : appui long → Coller.'}</div>
     <div id="fbg"><div class="hint">Chargement des groupes…</div></div>
     <details style="margin-top:10px"><summary><b>📝 Voir le texte</b></summary><textarea rows="10" style="width:100%;margin-top:8px">${esc(t)}</textarea></details>
@@ -2738,7 +2756,7 @@ function linkify(t){ return esc(t).replace(/(https?:\/\/[^\s<]+|(?:www\.)?covoit
   if(lab) return `<a href="${href}" class="lkb" ${own?'':'target="_blank" rel="noopener"'}>${lab}</a>${tail}`;
   return `<a href="${href}" ${own?'':'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${u}</a>${tail}`; }); }
 const LINK_LABEL={garder:'👍 Oui, je la garde',badge:'🪪 Mon badge',paiement:'💶 Choisir mon paiement',installer:'📲 Installer l\'appli',mestrajets:'🚗 Mes trajets',notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes',testeur:'🌟 Répondre à l\'invitation'};
-async function _admCopy(id){ const m=(window._admMsgs||[]).find(x=>x.id===id); if(!m) return; try{ await navigator.clipboard.writeText(m.body); toast('Texte copié 📋'); }catch(e){ toast('Copie impossible : appui long sur le texte'); } }
+async function _admCopy(id){ const m=(window._admMsgs||[]).find(x=>x.id===id); if(!m) return; try{ await navigator.clipboard.writeText(await shortenAll(m.body)); toast('Texte copié 📋'); }catch(e){ toast('Copie impossible : appui long sur le texte'); } }
 const QRE=/^↩️ « ([^\n]*) »\n/;
 const msgHtml=b=>{ const q=QRE.exec(b||''); return q?`<div class="qbox" onclick="chatJump(this)" data-q="${esc(q[1])}" style="cursor:pointer;background:rgba(0,0,0,.06);border-left:3px solid var(--g);border-radius:8px;padding:4px 8px;margin:2px 0 6px;font-size:13px;color:var(--m);white-space:normal">↩️ ${esc(q[1])}</div>${linkify(b.slice(q[0].length))}`:linkify(b); };
 function chatReply(id){ const m=(window._chatMsgs||[]).find(x=>x.id===id); const bar=$('#rq'); if(!m||!bar) return;

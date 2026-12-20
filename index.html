@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-20b'; let _vChk=0;
+const APP_V='2026-12-20c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -3273,6 +3273,7 @@ const welcomeKey = () => 'covoit_welcome_' + (user?.id||'');
 async function maybeWelcome(){ try{ if(localStorage.getItem('covoit_next')||!user||!me||localStorage.getItem(welcomeKey())) return;
   const keep=r=>{ try{ localStorage.setItem(welcomeKey(),r); localStorage.setItem('covoit_role_'+user.id,r); }catch(_){} };
   const md=user.user_metadata&&user.user_metadata.role; if(md) return keep(md);   // déjà répondu (sur un autre appareil)
+  if(me.is_admin||(me.created_at&&Date.now()-new Date(me.created_at)>2*864e5)){ try{ localStorage.setItem(welcomeKey(),'ancien'); }catch(_){} return; }   // compte déjà ancien (connexion sur un nouveau téléphone ou depuis Facebook) : pas d'accueil « nouveau membre »
   const [t,a]=await Promise.all([sb.from('trips').select('id').eq('driver_id',user.id).limit(1), sb.from('trip_alerts').select('id').limit(1)]);
   const T=(t.data||[]).length, A=(a.data||[]).length;
   if(T||A){ const r=T&&A?'both':T?'driver':'passenger'; keep(r); sb.auth.updateUser({data:{role:r}}).catch(()=>{}); return; }   // déjà actif : on ne demande pas

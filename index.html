@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-20a'; let _vChk=0;
+const APP_V='2026-12-20b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -407,6 +407,7 @@ function goTo(g){ if(g==='bug') return openBug();
   if(g==='alerte'){ tab='profile'; render(); return setTimeout(()=>openAlert(),300); }
   if(g==='inviter'){ tab='profile'; render(); setTimeout(()=>{ const b=$('#binv'); if(b){ b.scrollIntoView({behavior:'smooth',block:'center'}); toast('Appuie sur « Inviter un ami » 👇'); } },450); return; }
   if(g==='chercher'){ mode='passenger'; try{localStorage.setItem('covoit_mode','passenger')}catch(e){} return go('search'); }
+  if(g==='besoins'){ window._openDem=1; mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('offer'); }
   if(g==='proposer'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('offer'); }
   if(g==='demandes'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); } window._psec=[g==='vehicule'?'sec-car':'sec-notif']; tab='profile'; render(); setTimeout(()=>{ const nb=$('#nbtn'), el=g==='vehicule'?$('#pcm'):(nb&&nb.offsetParent?nb:$('#ntest')); if(!el||!el.offsetParent&&g!=='vehicule') return; el.scrollIntoView({behavior:'smooth',block:'center'});
   el.style.outline='3px solid #f59e0b'; el.style.outlineOffset='3px'; setTimeout(()=>{ el.style.outline=''; },5000); if(g==='vehicule') el.focus({preventScroll:true}); else if(el===nb) toast('👇 Appuie sur « Activer les notifications »'); },450); }
@@ -876,7 +877,7 @@ async function render(){
       $('#asw').onclick=()=>{login=!login;$('#ah').textContent=login?'Se connecter':'Créer un compte';$('#fnw').style.display=login?'none':'block';$('#cguw').style.display=login?'none':'flex';
         $('#ago').textContent=login?'Se connecter':'Créer mon compte';$('#afg').style.display=login?'block':'none';$('#asw').textContent=login?'Créer un compte':"J'ai déjà un compte";
         $('#tsu').classList.toggle('on',!login); $('#tli').classList.toggle('on',login); $('#apw').autocomplete=login?'current-password':'new-password';};
-      $('#tsu').onclick=()=>{ if(login) $('#asw').onclick(); }; $('#tli').onclick=()=>{ if(!login) $('#asw').onclick(); };
+      $('#tsu').onclick=()=>{ if(login) $('#asw').onclick(); }; $('#tli').onclick=()=>{ if(!login) $('#asw').onclick(); }; if(window._wantLogin){ window._wantLogin=0; $('#asw').onclick(); }
       $('#ago').onclick=async()=>{const email=$('#aem').value.trim().toLowerCase(),password=$('#apw').value,fn=$('#afn').value.trim();
         if(!login&&!fn)return toast('Indique ton prénom');if(!login&&!$('#acgu').checked)return toast('Accepte les CGU pour créer ton compte');
         if(!login){ if(!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) return toast('Adresse e-mail invalide');
@@ -1074,7 +1075,7 @@ function openTrip(id){
      ${t.meeting_point?`<div class="hint">📍 Rendez-vous : <b>${esc(t.meeting_point)}</b>${mpTags(t.meeting_point)}${partnerOf(t.meeting_point)?'<br><small>Partenaire Covoit\' Andelys : pendant ses horaires d\'ouverture, tu peux y attendre au chaud en prenant un café ☕</small>':''}</div>${offerBox(t.meeting_point)}`:''}${arrHtml(t)}${t.meet_lat?`<div id="tmap" class="map" style="height:180px"></div>`:''}${(t.meet_lat||t.meeting_point)?goLinks(t):''}${t.note?`<div class="hint">💬 ${esc(t.note)}</div>`:''}</div>
     ${guest?`<div class="note">💶 <b>${eur(t._er?t._er.unit:t.price)}</b> la place, à régler au conducteur.</div>
     <button class="btn" onclick="setNext({type:'trip',id:'${id}'});closeSheet();go('profile');toast('Crée ton compte : tu reviendras directement sur ce trajet')">Créer mon compte pour réserver</button>
-    <button class="link" style="width:100%;margin-top:8px" onclick="setNext({type:'trip',id:'${id}'});closeSheet();go('profile')">J'ai déjà un compte</button><button class="btn sec" onclick="shareTrip('${id}')">🔗 Partager ce trajet</button><button class="btn sec" onclick="closeSheet()">Fermer</button>`:`
+    <button class="link" style="width:100%;margin-top:8px" onclick="setNext({type:'trip',id:'${id}'});window._wantLogin=1;closeSheet();go('profile')">J'ai déjà un compte · Se connecter</button><button class="btn sec" onclick="shareTrip('${id}')">🔗 Partager ce trajet</button><button class="btn sec" onclick="closeSheet()">Fermer</button>`:`
     <label>Nombre de places</label><select id="bn">${Array.from({length:left},(_,i)=>`<option>${i+1}</option>`).join('')}</select>
     <label>👶 Dont enfants voyageant avec toi</label><select id="bk"><option value="0">Aucun</option></select>
     <div class="hint" id="bkh" style="display:none">Un enfant voyage toujours <b>accompagné d'un adulte</b>. Pense à apporter le <b>siège auto ou rehausseur</b> adapté (obligatoire pour les moins de 10 ans).</div>
@@ -1329,7 +1330,13 @@ function demFromQ(q){ const t=v=>/^\d{4}$/.test(v||'')?v.slice(0,2)+':'+v.slice(
 function demWhen(D,part){ const a=whenText(D.j||null,D.js,D.h||null,D.c)||'n\'importe quand', r=whenText(null,null,D.rh||null,D.rc)||'à convenir';
   return part==='a'?a:part==='r'?'retour '+r:a+(D.r?' · retour '+r:''); }
 function demInfo(D,part){ return demWhen(D,part)+(D.n?` · 👤 ${D.n} personne${D.n>1?'s':''}`:''); }
+function scrollRes(){ let k=0; const f=()=>{ const e=$('#ncount'); if(e&&tab==='search'){ window.scrollTo({top:e.getBoundingClientRect().top+scrollY-12,behavior:'smooth'}); } else if(++k<30) setTimeout(f,150); }; setTimeout(f,300); }
+function visGate(h,txt,next,login){ setNext(next); const su=`<button class="btn${login?' sec':''}" onclick="closeSheet();go('profile')">Créer mon compte (gratuit)</button>`, li=`<button class="btn${login?'':' sec'}" onclick="window._wantLogin=1;closeSheet();go('profile')">${login?'Se connecter':'J\'ai déjà un compte · Se connecter'}</button>`;
+  sheet(`<h2>${h}</h2><div class="hint" style="font-size:15px;margin-bottom:6px">${txt}</div>${login?li+su:su+li}<button class="link" style="display:block;margin:10px auto 0" onclick="closeSheet()">Fermer</button>`); }
 function showDem(D){ window._dem=D; const ar=D.r?'⇄':'→';
+  if(!user){ setNext({type:'dem',d:D}); return sheet(`<h2>🙋 Demande de covoiturage</h2><div class="note" style="border:2px solid var(--g)"><b style="font-size:17px">${esc(D.de||'Partout')} ${ar} ${esc(D.vers||'Partout')}</b><br>${esc(demInfo(D))}</div>
+    <div class="hint" style="font-size:15px">Tu fais ce trajet ? Crée ton compte gratuit : tu reviendras directement sur cette demande, avec le trajet déjà rempli 💚</div>
+    <button class="btn" onclick="closeSheet();go('profile')">🚗 Je fais ce trajet : créer mon compte</button><button class="btn sec" onclick="window._wantLogin=1;closeSheet();go('profile')">J'ai déjà un compte · Se connecter</button><button class="link" style="display:block;margin:10px auto 0" onclick="closeSheet()">Fermer</button>`); }
   sheet(`<h2>🙋 Demande de covoiturage</h2><div class="note" style="border:2px solid var(--g)"><b style="font-size:17px">${esc(D.de||'Partout')} ${ar} ${esc(D.vers||'Partout')}</b><br>${esc(demInfo(D))}</div>
     ${D.r?`<button class="btn" onclick="startDem('ar')">🔁 Je fais l'aller et le retour</button><button class="btn sec" onclick="startDem('a')">➡️ Seulement l'aller (${esc(D.de)} → ${esc(D.vers)})</button><button class="btn sec" onclick="startDem('r')">⬅️ Seulement le retour (${esc(D.vers)} → ${esc(D.de)})</button>`
       :`<button class="btn" onclick="startDem('a')">🚗 Je fais ce trajet, continuer</button>`}
@@ -1353,12 +1360,16 @@ async function openLinks(){ const q0=new URLSearchParams(location.search);
     history.replaceState(null,'',location.pathname+(r||rest?'?'+[r,rest].filter(Boolean).join('&'):'')); if(!r){ tab='search'; render(); toast('Ce lien n\'est plus valide : cherche ton trajet ici 👇'); } }
   const q=new URLSearchParams(location.search); const t=q.get('t'), de=q.get('de'), ve=q.get('vers'), ad=q.get('admin'), sr=q.get('s');
   if(['m','a','i'].includes(sr)){ const gg=/^\d{1,9}$/.test(q.get('g')||'')?+q.get('g'):null; try{ localStorage.setItem('ssrc',JSON.stringify({s:sr,at:Date.now(),g:gg})); }catch(e){} logShare('visit',sr); }
-  if(q.get('go')){ const g=q.get('go'); if(g==='alerte'&&(de||ve)) filter={...filter,from:de||'',to:ve||''}; history.replaceState(null,'',location.pathname); if(user||['chercher','bug'].includes(g)) return goTo(g); setNext({type:'go',go:g}); toast('Connecte-toi pour continuer'); tab='profile'; return render(); }
-  if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } setNext({type:'chat'}); toast('Connecte-toi pour lire le message de l\'équipe'); tab='profile'; return render(); }
-  if(q.get('p')==='1'){ const D=demFromQ(q); history.replaceState(null,'',location.pathname); if(user) return showDem(D); setNext({type:'dem',d:D}); toast('Inscris-toi ou connecte-toi pour proposer ce trajet'); tab='profile'; return render(); }
+  if(q.get('go')){ const g=q.get('go'); if(g==='alerte'&&(de||ve)) filter={...filter,from:de||'',to:ve||''}; history.replaceState(null,'',location.pathname); if(!user&&g==='chercher') hookClosed=true; if(g==='chercher') scrollRes(); if(user||['chercher','bug'].includes(g)) return goTo(g); tab='search'; hookClosed=true; render();
+    if(g==='alerte') return visGate('🔔 Créer une alerte',`Sois prévenu(e) dès qu'un trajet${de&&ve?` ${esc(de)} → ${esc(ve)}`:''} est publié. Crée ton compte gratuit en 1 minute : ton alerte s'ouvre juste après.`,{type:'go',go:g});
+    if(g==='besoins') return visGate('🙋 Des voisins cherchent un trajet','Crée ton compte gratuit pour voir leurs demandes et proposer ton trajet en 1 minute. Un trajet que tu fais déjà peut dépanner un voisin 💚',{type:'go',go:g});
+    return visGate('🔒 Connecte-toi','Connecte-toi pour continuer : tu arriveras directement au bon endroit.',{type:'go',go:g},true); }
+  if(q.get('chat')){ history.replaceState(null,'',location.pathname); if(user){ tab='profile'; render(); return openTeam(); } tab='search'; hookClosed=true; render(); return visGate('💬 Message de l\'équipe','Connecte-toi pour lire le message de l\'équipe Covoit\' Andelys.',{type:'chat'},true); }
+  if(q.get('p')==='1'){ const D=demFromQ(q); history.replaceState(null,'',location.pathname); if(!user){ tab='search'; hookClosed=true; render(); } return showDem(D); }
   if(!t&&!de&&!ve&&!ad){ if(sr) history.replaceState(null,'',location.pathname); return; } history.replaceState(null,'',location.pathname);
+  if(!user) hookClosed=true;
   if(t){ const tr=await getTrip(t); if(!tr||new Date(tr.depart_at)<new Date()){ tab='search'; render(); return toast('Ce trajet n\'est plus disponible : regarde les autres trajets 👇'); } tab='search'; render(); openTrip(t); return; }
-  if(de||ve){ const hh=/^\d{4}$/.test(q.get('h')||'')?q.get('h').slice(0,2)+':'+q.get('h').slice(2):''; filter={from:de||'', to:ve||'', date:'', period:'all', hour:hh}; tab='search'; render(); return; }
+  if(de||ve){ const hh=/^\d{4}$/.test(q.get('h')||'')?q.get('h').slice(0,2)+':'+q.get('h').slice(2):''; filter={from:de||'', to:ve||'', date:'', period:'all', hour:hh}; tab='search'; render(); scrollRes(); return; }
   if(ad && me?.is_admin){ openAdmin._tab=ad; openAdmin(); } }
 // ---- Trajets réguliers : prolonger de 4 semaines
 let MYTRIPS=[];
@@ -2044,7 +2055,7 @@ function wkText(k,R,city){ const C=city&&city!=='Toutes', at=C?` autour de ${cit
   if(k==='needs') return `Bonjour à tous 👋\n\n🙏 ${one?(R[0].n>1?'Ils ont':'Un voisin a'):'Ils ont'} besoin de vous${at} !\n${one?'':'Ces voisins cherchent quelqu\'un pour les emmener cette semaine :\n'}\n${R.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n')}\n\n🚗 Vous faites déjà l'un de ces trajets ? Touchez son lien et publiez-le en 1 minute sur Covoit' Andelys : la personne est prévenue tout de suite et vous partagez vos frais d'essence.`+end;
   return `Bonjour à tous 👋\n\n🔎 Ces trajets sont recherchés${at} cette semaine, mais aucun conducteur ne les propose encore :\n\n${R.map(r=>`• ${r.de} → ${r.vers} (cherché ${r.n} fois)\n👉 ${demUrl({de:r.de,vers:r.vers})}`).join('\n')}\n\n🚗 Vous faites l'un de ces trajets ? Touchez son lien : le départ et l'arrivée sont déjà remplis, il ne reste qu'à choisir le jour et l'heure. Publiez-le en 1 minute sur Covoit' Andelys et partagez vos frais d'essence : des voisins l'attendent.`+end; }
 async function wkSms(K,R,T,N,city){ const at=city&&city!=='Toutes'?` autour de ${city}`:' autour des Andelys', pl=(n,a,b)=>n+' '+(n>1?b:a);
-  const one=['trips','reg','needs'].includes(K)&&R.length===1?R[0]:null, np=R.reduce((a,r)=>a+(+r.n||1),0), lk=await shortUrl(one?(K==='trips'||K==='reg'?routeUrl(one.de,one.vers,'a',one.h):demUrl(one.D||{de:one.de,vers:one.vers})):SITE+(K==='needs'||K==='srch'?'?go=demandes&s=a':'?go=chercher&s=a'));
+  const one=['trips','reg','needs'].includes(K)&&R.length===1?R[0]:null, np=R.reduce((a,r)=>a+(+r.n||1),0), lk=await shortUrl(one?(K==='trips'||K==='reg'?routeUrl(one.de,one.vers,'a',one.h):demUrl(one.D||{de:one.de,vers:one.vers})):SITE+(K==='needs'||K==='srch'?'?go=besoins&s=a':'?go=chercher&s=a'));
   if(K==='sun') return `Salut 👋 Cette semaine sur Covoit' Andelys : ${[T.length?pl(T.length,'trajet proposé','trajets proposés'):'',N.length?pl(N.length,'demande','demandes'):''].filter(Boolean).join(' et ')}${at} 🚗 Il y a peut-être le tien 👉 ${lk}`;
   if(one&&K!=='needs') return `Salut 👋 Covoiturage dispo cette semaine 🚗 ${one.de} → ${one.vers}${one.sub?' ('+one.sub+')':''}. Ça t'intéresse ? Réserve ta place 👉 ${lk}`;
   if(one) return `Salut 👋 Quelqu'un cherche un covoiturage 🙋 ${one.de} → ${one.vers}${one.sub?' ('+one.sub+')':''}. Tu fais ce trajet ? 🚗 👉 ${lk}`;

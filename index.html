@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-19c'; let _vChk=0;
+const APP_V='2026-12-20a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2051,12 +2051,13 @@ async function wkSms(K,R,T,N,city){ const at=city&&city!=='Toutes'?` autour de $
   if(K==='trips'||K==='reg') return `Salut 👋 Cette semaine sur Covoit' Andelys : ${pl(R.length,K==='reg'?'trajet régulier':'trajet',K==='reg'?'trajets réguliers':'trajets')} avec des places libres${at} 🚗 Il y a peut-être le tien 👉 ${lk}`;
   if(K==='needs') return `Salut 👋 Cette semaine, ${pl(np,'voisin cherche','voisins cherchent')} un covoiturage${at} 🙋 Tu fais peut-être le même trajet ? 🚗 👉 ${lk}`;
   return `Salut 👋 Ces trajets sont recherchés${at} et personne ne les propose encore 🔎 Tu en fais peut-être un ? 🚗 👉 ${lk}`; }
-function wkSun(T,N,city){ const C=city&&city!=='Toutes', at=C?` autour de ${city}`:'';
-  const tl=T.map(r=>`• ${r.de} → ${r.vers} : ${r.sub}\n👉 ${routeUrl(r.de,r.vers,'a',r.h)}`).join('\n'), nl=N.map(r=>`• ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${demUrl(r.D)}`).join('\n');
-  return `Bonjour à tous 👋\n\n`+(T.length?`🚗 ${T.length===1?'Une place libre':'Des places libres'}${at||' près de chez vous'} cette semaine !\n\n${tl}\n\n`:'')
-    +(N.length?`🙏 ${T.length?'Et ces voisins cherchent':'Ces voisins cherchent'} quelqu'un pour les emmener${T.length?'':at} :\n\n${nl}\n\n`:'')
-    +`🚗 ${T.length?'Réservez votre place directement dans l\'appli. ':''}${N.length?'Vous faites l\'un de ces trajets demandés ? Touchez son lien et publiez-le en 1 minute : la personne est prévenue tout de suite et vous partagez vos frais d\'essence. ':''}Inscription gratuite.`
-    +`\n\n🔁 Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un autour de vous fait ou cherche peut-être l'un de ces trajets.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`; }
+function wkSun(T,N,city){ const C=city&&city!=='Toutes', AT=C?' AUTOUR DE '+city.toUpperCase():'', u=x=>x.replace(/^https?:\/\//,'');
+  const tl=T.map(r=>`🚗 ${r.de} → ${r.vers} : ${r.sub}\n👉 ${u(routeUrl(r.de,r.vers,'a',r.h))}`).join('\n\n'), nl=N.map(r=>`🙋 ${r.de} ${r.ar?'⇄':'→'} ${r.vers} (${r.sub})\n👉 ${u(demUrl(r.D))}`).join('\n\n');
+  return `Bonjour à tous 👋\n\n`+(T.length?`🚗 ${T.length>1?'TRAJETS PROPOSÉS':'TRAJET PROPOSÉ'}${AT} (${T.length}) : réservez votre place 👇\n\n${tl}\n\n`:'')
+    +(N.length?`🙋 ${N.length>1?'ILS CHERCHENT UN TRAJET':'ON CHERCHE UN TRAJET'}${AT} (${N.length}) : vous faites le même ? 👇\n\n${nl}\n\n`:'')
+    +(T.length?`🧍 Passagers : réservez votre place directement dans l'appli.\n`:'')
+    +(N.length?`🚗 Conducteurs : touchez le lien d'une demande et publiez le trajet en 1 minute, la personne est prévenue tout de suite 💚\n`:'')
+    +`\n📤 Partagez autour de vous : un voisin, un collègue ou un ami fait peut-être l'un de ces trajets.\n\nL'équipe Covoit' Andelys\n#covoiturage #entraide #Eure`; }
 async function weekPosts(k,city){ if(k) WK.k=k; if(city) WK.city=city; sheet('<h2>📅 Posts de la semaine</h2><div class="hint">Chargement…</div>');
   const D=await wkData(), K=WK.k, all=K==='sun'?[...(D.trips||[]),...(D.needs||[])]:(D[K]||[]), rows=all.filter(r=>wkIn(r,WK.city)), cc={};
   all.forEach(r=>new Set([r.de,r.vers].map(v=>(v||'').replace(/\s*[–-]\s*Gare.*$/i,'').replace(/\s*\(\d+\)$/,'')).filter(Boolean)).forEach(c=>cc[c]=(cc[c]||0)+1));

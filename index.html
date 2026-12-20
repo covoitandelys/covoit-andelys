@@ -310,7 +310,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-20e'; let _vChk=0;
+const APP_V='2026-12-20f'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2028,7 +2028,7 @@ async function wkData(){ const [UT,{data}]=await Promise.all([upTrips(),sb.rpc('
   const ser=Object.values(s).filter(x=>x.days.length>1).sort((a,b)=>a.first-b.first), done=new Set(), reg=[];
   ser.forEach(a=>{ if(done.has(a)) return; done.add(a); const r=ser.find(b=>!done.has(b)&&b.drv===a.drv&&b.de===a.vers&&b.vers===a.de&&b.first>=a.first-864e5); if(r) done.add(r);
     reg.push({de:a.de,vers:a.vers,ar:!!r,h:a.h,first:a.first,sub:wkDays(a.days)+(r?` · aller ${wkH(a.h)}, retour ${wkH(r.h)}`:' à '+wkH(a.h))+' · '+eur(a.prix)}); });
-  const td=today(), nd=new Date(), nowM=nd.getHours()*60+nd.getMinutes(), past=a=>{ if(a.jour!==td) return false; if(a.heure){ const [h,m]=String(a.heure).split(':').map(Number); return h*60+(m||0)<=nowM; } const e={matin:12,midi:14,soir:23}[a.creneau]; return e?nowM>=e*60:false; };
+  const td=today(), nd=new Date(), nowM=nd.getHours()*60+nd.getMinutes(), past=a=>{ if(a.jour!==td) return false; const hm2=/(\d{1,2})\s*[h:]\s*(\d{0,2})/.exec(String(a.heure||'')); if(hm2) return (+hm2[1])*60+(+hm2[2]||0)<=nowM; const e={matin:12,midi:14,soir:23}[a.creneau]; return e?nowM>=e*60:false; };
   const AL=((data||{}).alertes||[]).filter(a=>a.de&&a.vers&&!(a.jour&&a.jour<td)&&!past(a)&&!isTest(a.uid)), used=new Set(), dm={}, cov=a=>alertMatches(a,UT,a.uid).length>0;
   AL.forEach(a=>{ if(used.has(a)) return; const r=AL.find(b=>b!==a&&!used.has(b)&&b.uid===a.uid&&b.de===a.vers&&b.vers===a.de); used.add(a); if(r) used.add(r);
     if(cov(a)&&(!r||cov(r))) return;

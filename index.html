@@ -334,7 +334,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-22b'; let _vChk=0;
+const APP_V='2026-12-22c'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -840,7 +840,7 @@ async function render(){
      ${payTodo()?`<div class="note" id="opay" style="margin-top:10px">💶💳 <b>Comment veux-tu être payé ?</b> (tu peux proposer les deux)
        <label style="display:flex;align-items:center;gap:10px;color:var(--t);font-size:15px;margin-top:6px"><input type="checkbox" id="opcash" style="width:22px;height:22px;flex:none;margin:0"><span style="flex:1;font-size:15px;line-height:1.4">💶 Espèces <span class="tag">👍 Pratique pour les petits trajets</span></span></label>
        <div class="hint">💳 <b>Carte</b> <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span> : tu pourras l'activer après avoir publié, dans <b>Profil → Paiement</b> (5 à 10 min). Elle sera alors acceptée sur <b>tous tes trajets</b>, automatiquement.</div></div>`:''}
-     ${(me?.car_model||'').trim()?'':`<div class="note" id="ocar" style="margin-top:10px">🚗 <b>Ton véhicule</b> : tes passagers te reconnaîtront plus facilement.<div class="row" style="margin-top:6px"><div><input id="ocm" maxlength="40" placeholder="Modèle (ex : Peugeot 308)"></div><div><input id="occ" maxlength="20" placeholder="Couleur"></div></div></div>`}
+     ${(me?.car_model||'').trim()&&(me?.car_color||'').trim()?'':`<div class="note" id="ocar" style="margin-top:10px">🚗 <b>Ton véhicule</b> : tes passagers le reconnaîtront au rendez-vous.<input id="ocm" maxlength="40" placeholder="Modèle (ex : Peugeot 308)" value="${esc(me?.car_model||'')}" style="margin-top:6px"><div class="hint" style="margin:8px 0 0">Couleur</div>${colorPick('occ',me?.car_color)}</div>`}
      <div class="chips" style="margin-top:10px"><button class="chip" id="oi" onclick="if($('#ow')?.classList.contains('on'))return toast('Un trajet réservé aux femmes est toujours validé par la conductrice');this.classList.toggle('on')">⚡ Réservation instantanée <span class="tag t-ok" style="margin-left:4px">👍 Conseillé</span></button><button class="chip" id="ow" onclick="womenChip(this,'oi')">♀ Réservé aux femmes</button>
        <button class="chip" id="oretc" type="button" onclick="this.classList.toggle('on');$('#oretp').style.display=this.classList.contains('on')?'':'none'">↩️ Je fais aussi le retour</button>
        <button class="chip" id="orc" type="button" onclick="this.classList.toggle('on');$('#orp').style.display=this.classList.contains('on')?'':'none'">🔁 Trajet régulier</button></div>
@@ -977,8 +977,8 @@ async function render(){
       <label>Je suis</label><select id="psex" ${me?.sex?'disabled':''}><option value="">Je préfère ne pas le dire</option><option value="F" ${me?.sex==='F'?'selected':''}>Une femme</option><option value="M" ${me?.sex==='M'?'selected':''}>Un homme</option></select><div class="hint" style="margin-top:4px">Visible uniquement par toi. Nécessaire pour proposer ou réserver un trajet ♀ réservé aux femmes. ${me?.sex?'Pour le modifier, écris à contact@covoit-andelys.fr.':'⚠️ Ce choix est définitif une fois enregistré.'}</div>
       <label>Ma présentation (facultatif)</label><textarea id="pbio" maxlength="160" rows="2" placeholder="Ex : je vais à Vernon tous les jours pour le train de 7h15, ponctuel et sympa">${esc(me?.bio||'')}</textarea>
       <button class="btn" onclick="saveName()">Enregistrer</button></details>
-      <details class="card dgrp psec" id="sec-car" ontoggle="psecT(this)"><summary><b>🚗 Mon véhicule</b>${sm((me?.car_model||'').trim()?esc(carText(me))+' ✓':'⚠️ à renseigner')}</summary><div class="row"><div><label>Modèle</label><input id="pcm" maxlength="40" value="${esc(me?.car_model||'')}" placeholder="ex : Peugeot 308"></div>
-      <div><label>Couleur</label><input id="pcc" maxlength="20" value="${esc(me?.car_color||'')}" placeholder="ex : Grise"></div></div>
+      <details class="card dgrp psec" id="sec-car" ontoggle="psecT(this)"><summary><b>🚗 Mon véhicule</b>${sm((me?.car_model||'').trim()&&(me?.car_color||'').trim()?esc(carText(me))+' ✓':'⚠️ à renseigner')}</summary><div class="row"><div><label>Modèle</label><input id="pcm" maxlength="40" value="${esc(me?.car_model||'')}" placeholder="ex : Peugeot 308"></div>
+      </div><label>Couleur</label>${colorPick('pcc',me?.car_color)}
       <div class="row" id="pfuel"><div><label>Carburant</label><select id="pft">${Object.entries(FUEL_NAME).map(([k,l])=>`<option value="${k}" ${(me?.fuel_type||'essence')===k?'selected':''}>${l[0].toUpperCase()+l.slice(1)}</option>`).join('')}</select></div>
       <div><label>Taille</label><select id="pcz">${[['petite','Petite (citadine)'],['moyenne','Moyenne'],['grande','Grande / utilitaire']].map(([k,l])=>`<option value="${k}" ${(me?.car_size||'moyenne')===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
       <div class="hint">Sert à calculer le prix conseillé de vos trajets au plus juste.</div>
@@ -1000,12 +1000,12 @@ async function render(){
       <details class="card dgrp psec" id="sec-notif" ontoggle="psecT(this)"><summary><b>🔔 Notifications</b> <small style="color:var(--m);font-weight:400">· <span id="nsum">…</span></small></summary><div class="hint" id="nstate">Reçois une alerte sur ton téléphone pour les demandes, réponses, messages et nouveaux trajets.</div>
         <button class="btn" id="nbtn" onclick="enablePush()">🔔 Activer les notifications</button>
         <button class="btn" id="ntest" style="display:none" onclick="testPush(this)">🧪 M'envoyer une notification de test</button>
-        ${BATTERY_HELP}
-        <button class="btn sec" id="ibtn" onclick="installApp()">📲 Installer l'appli sur mon téléphone</button>
+        ${isIOS()&&!isStandalone()?'':BATTERY_HELP+`
+        <button class="btn sec" id="ibtn" onclick="installApp()">📲 Installer l'appli sur mon téléphone</button>`}
         <div style="margin-top:14px;font-weight:700;color:var(--t)">Je choisis ce que je reçois :</div>
         <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" style="width:22px;height:22px;flex:none;margin-top:1px" ${(me?.notif_off||[]).includes('drv')?'':'checked'} onchange="setNotifPref('drv',this)"> <span><b>🙋 Des passagers cherchent mon trajet</b><br><small style="color:var(--m)">Pour les conducteurs : quand quelqu'un cherche un trajet que tu as déjà fait (1 fois par semaine au maximum).</small></span></label>
         <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" style="width:22px;height:22px;flex:none;margin-top:1px" ${(me?.notif_off||[]).includes('relance')?'':'checked'} onchange="setNotifPref('relance',this)"> <span><b>🔔 Rappel la veille pour mon alerte</b><br><small style="color:var(--m)">Si un trajet correspond à ton alerte demain et que tu n'as pas encore réservé.</small></span></label>
-        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>💬 Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli : nouveaux trajets, départs imminents vers les gares, nouveaux membres.</small></span></label>
+        <label style="display:flex;align-items:flex-start;gap:10px;color:var(--t);font-size:15px;margin-top:10px"><input type="checkbox" id="nfeed" style="width:22px;height:22px;flex:none;margin-top:1px" ${feedOn()?'checked':''} onchange="setFeed(this)"> <span><b>💬 Bulles d'activité</b><br><small style="color:var(--m)">Petits messages dans l'appli (2 au maximum à chaque ouverture) : nouveaux voisins, réservations, paliers de la communauté et, pour les passagers, les départs imminents. Les nouveaux trajets s'affichent en haut de la liste des trajets.</small></span></label>
         <div class="hint" style="margin-top:10px">✅ Toujours envoyés : demandes et réponses de réservation, messages, rappel avant un trajet réservé, annulations, trajets publiés pour tes alertes.</div><div style="text-align:center;margin-top:14px"><button class="link" id="noff" style="display:none;color:var(--m);font-size:13px" onclick="offPushSheet()">🔕 Désactiver les notifications</button></div></details>
       <details class="card dgrp psec" id="sec-alert" ontoggle="psecT(this)"><summary><b>🔍 Mes alertes trajet</b> <small style="color:var(--m);font-weight:400">· <span id="asum">…</span></small></summary><div id="alerts"><div class="hint">Chargement…</div></div><button class="btn sec small" onclick="openAlert()">+ Créer une alerte</button></details>
       <details class="card dgrp psec" id="sec-help" ontoggle="psecT(this)"><summary><b>❓ Aide</b> <small style="color:var(--m);font-weight:400">· questions, problème</small></summary>${infoCard().replace('<div class="card">','<div>')}<button class="btn sec" onclick="openBug()">🐞 Signaler un problème technique</button>${legalLinks()}<div class="hint" style="text-align:center">Version ${APP_V} · Connecté avec ${esc(user.email)}</div></details>
@@ -1655,8 +1655,8 @@ async function publish(){
   if(!me?.verified && !$('#ocert')?.checked) return toast('Coche la case « Je certifie… » pour publier');
   if($('#opay')&&payTodo()){ if(!$('#opcash').checked){ $('#opay').scrollIntoView({behavior:'smooth',block:'center'}); return toast('💶 Choisis comment être payé : coche les espèces ou active la carte'); }
     const {error:pe}=await sb.from('profiles').update({accepts_cash:true}).eq('id',user.id); if(pe) return toast(errMsg(pe)); me.accepts_cash=true; }
-  if($('#ocm')){ const cm=$('#ocm').value.trim(), cc=$('#occ').value.trim(); if(!cm){ $('#ocm').focus(); return toast('🚗 Indique le modèle de ta voiture'); }
-    const {error:ve}=await sb.from('profiles').update({car_model:cm,car_color:cc||null}).eq('id',user.id); if(ve) return toast(errMsg(ve)); me.car_model=cm; me.car_color=cc||null; }
+  if($('#ocm')){ const cm=$('#ocm').value.trim(), cc=$('#occ').value.trim(); if(!cm){ $('#ocm').focus(); return toast('🚗 Indique le modèle de ta voiture'); } if(!cc){ $('#ocar').scrollIntoView({behavior:'smooth',block:'center'}); return toast('🎨 Choisis la couleur de ta voiture'); }
+    const {error:ve}=await sb.from('profiles').update({car_model:cm,car_color:cc}).eq('id',user.id); if(ve) return toast(errMsg(ve)); me.car_model=cm; me.car_color=cc; }
   if(!window._myPlate){ const {data:dp}=await sb.from('driver_private').select('car_plate').eq('user_id',user.id).maybeSingle(); window._myPlate=dp?.car_plate||''; }
   if(!window._myPlate) return sheet(`<h2>🚗 Ta plaque d'immatriculation</h2><div class="hint">Elle permet à tes passagers de reconnaître ta voiture au rendez-vous. Elle n'est montrée qu'aux passagers que tu acceptes. Tu ne la saisis qu'une fois.</div>
     <input id="pubpl" placeholder="AB-123-CD" autocapitalize="characters" style="text-transform:uppercase;margin:10px 0"><button class="btn" onclick="savePlatePub(this)">✅ Enregistrer et publier</button><button class="btn sec" onclick="closeSheet()">Annuler</button>`);
@@ -1722,6 +1722,7 @@ async function saveName(){const fn=$('#pfn').value.trim();if(!fn)return;
   const plate=$('#pcp').value.toUpperCase().replace(/[^A-Z0-9 -]/g,'').trim()||null;
   if(plate && !/^[A-Z0-9 -]{4,12}$/.test(plate)) return toast('Plaque invalide (ex : AB-123-CD)');
   const car_model=$('#pcm').value.trim()||null, car_color=$('#pcc').value.trim()||null, bio=$('#pbio').value.trim()||null;
+  if(car_model && !car_color){ const d=$('#sec-car'); if(d) d.open=true; $('#pccc')?.scrollIntoView({behavior:'smooth',block:'center'}); return toast('🎨 Choisis la couleur de ta voiture'); }
   const cash=$('#pcash').checked; const fuel_type=$('#pft')?.value||me?.fuel_type||'essence', car_size=$('#pcz')?.value||me?.car_size||'moyenne';
   const {error}=await sb.from('profiles').update({first_name:fn,paypal_me:pp,accepts_cash:cash,car_model,car_color,bio,fuel_type,car_size}).eq('id',user.id);
   if(error)return toast(errMsg(error));
@@ -1844,7 +1845,7 @@ function admTab(k){ openAdmin._tab=k; admMore(!ADM_MAIN.includes(k)); setTimeout
 const SWITCHES=[['ping_drivers','🙋 Prévenir les conducteurs','Quand quelqu\'un cherche un trajet qu\'ils ont déjà fait : 1 message par semaine au maximum, les demandes suivantes regroupées vers 18 h. Pause de 30 jours si le conducteur en ignore 3 de suite.'],
   ['ping_searchers','🔔 Prévenir ceux qui ont cherché','Quand un trajet qu\'ils ont cherché ces 14 derniers jours est publié.'],
   ['serie','🔁 Rappel de fin de série','La veille du dernier trajet d\'une série, vers 18 h, pour que le conducteur republie.'],
-  ['bulles','💬 Bulles automatiques','Bienvenue, nouveau vérifié, réservations, trajets… Tes bulles à toi partent toujours.'],
+  ['bulles','💬 Bulles automatiques','Bienvenue (regroupés), nouveau vérifié, réservations, paliers… Tes bulles à toi partent toujours.'],
   ['mail_non_lu','📧 Mail pour toi : message non lu','Quand un message d\'un membre n\'est pas lu depuis 1 h.'],
   ['resume','☀️ Résumé « À traiter » du matin','Chaque matin à 8 h. La notification ouvre « À traiter » dans l\'Accueil de l\'admin.'],
   ['relance_alerte','🔔 Relance des alertes la veille','Vers midi, la veille d\'un trajet qui correspond à son alerte, si le membre n\'a pas réservé et qu\'il reste de la place : 1 par semaine au maximum, plus rien après 2 relances sans réservation.'],
@@ -1907,8 +1908,8 @@ async function openAdmin(refresh){
      <section data-t="auto"><h3>⚙️ Envois automatiques</h3><div class="hint">Coupe un envoi s'il part de travers, rallume-le quand c'est réglé. Tout est allumé par défaut. Les messages dont les membres ont besoin (réservations, rappels avant le trajet, trajet publié pour leur alerte) ne se coupent pas.<br>🔔 et 🔎 arrivent dans le tchat du membre avec une notification ; pas lus au bout de 3 h, ils partent aussi par e-mail. Sans notifications, l'e-mail part tout de suite et lui conseille de les activer. Rien ne part entre 21 h et 8 h, et un membre reçoit au maximum 2 de ces messages par semaine (🙋, 🔔, 🔎, ❓).</div><div id="aauto"><div class="hint">Chargement…</div></div></section>
      <section data-t="com"><h3>📢 Communication</h3><div class="hint" style="margin-top:-4px"><b>En cours</b></div><div id="aann"><div class="hint">Chargement…</div></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0"><button class="btn" style="margin:0" onclick="annForm()">📢 Nouvelle annonce</button><button class="btn" style="margin:0" onclick="admBubble()">💬 Nouvelle bulle</button><button class="btn sec" style="margin:0" onclick="bcastForm('tchat')">💬 Message groupé (tchat)</button><button class="btn sec" style="margin:0" onclick="bcastForm('mail')">✉️ E-mail groupé</button></div>
-      <div class="hint">📢 <b>Annonce</b> : bandeau en haut de l'appli · 💬 <b>Bulle</b> : petit message en bas, vu une fois par chaque membre pendant 7 jours · 💬 <b>Tchat</b> : dans la conversation de chacun (notification ou e-mail, il peut te répondre) · ✉️ <b>E-mail</b> : par contact@covoit-andelys.fr</div>
-      <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:700;padding:6px 0">💬 Bulles en cours <span id="fln"></span></summary><div class="hint" style="margin:0 0 6px">Chaque membre voit une bulle une seule fois, 3 au maximum à chaque ouverture de l'appli.</div><div id="fll"><div class="hint">Chargement…</div></div></details>
+      <div class="hint">📢 <b>Annonce</b> : bandeau en haut de l'appli · 💬 <b>Bulle</b> : petit message en bas, vu une fois par chaque membre pendant 7 jours (2 bulles au maximum par ouverture de l'appli) · 💬 <b>Tchat</b> : dans la conversation de chacun (notification ou e-mail, il peut te répondre) · ✉️ <b>E-mail</b> : par contact@covoit-andelys.fr</div>
+      <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:700;padding:6px 0">💬 Bulles en cours <span id="fln"></span></summary><div class="hint" style="margin:0 0 6px">Chaque membre voit une bulle une seule fois, 2 au maximum à chaque ouverture de l'appli. Les bulles « trajet » ne s'affichent plus : les nouveaux trajets apparaissent en haut de la liste des trajets.</div><div id="fll"><div class="hint">Chargement…</div></div></details>
       <details style="margin-top:12px" open><summary style="cursor:pointer;font-weight:700;padding:6px 0">🕒 Envois programmés <span id="schn"></span></summary><div id="schl"><div class="hint">Chargement…</div></div></details>
       <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">🕘 Derniers envois groupés</summary><div id="bclog"><div class="hint">Chargement…</div></div></details>
       <div id="amail"></div></section>
@@ -2512,11 +2513,19 @@ if('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('messa
 addEventListener('beforeinstallprompt', e=>{ e.preventDefault(); installEvt=e; });
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+// Couleur de la voiture : pastilles en un appui, « Autre » pour l'écrire
+const CCOL=['Blanc','Noir','Gris','Bleu','Rouge','Vert','Beige','Marron'];
+function colorPick(id,val){ val=(val||'').trim(); const known=CCOL.find(c=>c.toLowerCase()===val.toLowerCase()), other=!!val&&!known;
+  return `<input type="hidden" id="${id}" value="${esc(known||val)}"><div class="chips" id="${id}c" style="margin-top:4px">${CCOL.map(c=>`<button type="button" class="chip${known===c?' on':''}" onclick="colSet('${id}',this,'${c}')">${c}</button>`).join('')}<button type="button" class="chip${other?' on':''}" onclick="colSet('${id}',this,null)">Autre…</button></div>
+    <input id="${id}x" maxlength="20" placeholder="Écris la couleur (ex : Bordeaux)" value="${other?esc(val):''}" style="margin-top:6px;${other?'':'display:none'}" oninput="$('#${id}').value=this.value.trim()">`; }
+function colSet(id,b,c){ $('#'+id+'c').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b)); const x=$('#'+id+'x');
+  if(c===null){ x.style.display=''; x.focus(); $('#'+id).value=x.value.trim(); } else { x.style.display='none'; $('#'+id).value=c; } }
+const IOS_STEPS='<ol style="margin:6px 0 0 18px;padding:0"><li>Touche les <b>3 points ⋯</b> en bas à droite, puis <b>Partager</b>. Sur un iPhone plus ancien, le bouton <b>Partager</b> ⬆️ est directement en bas.</li><li>Choisis <b>« Sur l\'écran d\'accueil »</b>, puis <b>Ajouter</b></li><li>Ouvre l\'appli depuis la nouvelle icône et active les notifications</li></ol>';
 async function pushState(){
   const st=$('#nstate'), bt=$('#nbtn'), ib=$('#ibtn'); if(!st) return;
   if(isStandalone() && ib) ib.style.display='none';
   if(!('serviceWorker' in navigator) || !('PushManager' in window)){
-    st.innerHTML = isIOS() && !isStandalone() ? 'Sur iPhone : installe d\'abord l\'appli, puis ouvre-la depuis l\'écran d\'accueil pour activer les notifications.'+vidThumb('ios') : 'Ton navigateur ne permet pas les notifications.';
+    st.innerHTML = isIOS() && !isStandalone() ? '📲 Sur iPhone, installe d\'abord l\'appli pour recevoir les notifications :'+vidThumb('ios')+IOS_STEPS : 'Ton navigateur ne permet pas les notifications.';
     bt.style.display='none'; return; }
   const reg = swReg || await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
   if($('#ntest')) $('#ntest').style.display=sub && Notification.permission==='granted'?'':'none'; notifLabels(!!(sub && Notification.permission==='granted'));
@@ -3484,25 +3493,22 @@ function notifItem(){ const fb=inFB(), ios=isIOS()&&!isStandalone(), napi='Notif
   const base={k:'notif',ic:'🔔',ok:pushOK()&&!fb&&!ios,d:'Réservations, réponses et messages en direct',w};
   const hf='Dans le navigateur de Facebook, les notifications ne marchent pas. Touche <b>⋮</b> en haut à droite, puis « Ouvrir dans le navigateur ».', hi='Sur iPhone, les notifications marchent seulement avec l\'appli installée.', hd='Elles sont bloquées sur ce téléphone. Pour les débloquer : 🔒 à gauche de l\'adresse → Notifications → Autoriser.';
   if(fb) return {...base,t:'Ouvrir l\'appli dans Chrome',w:hf,h:hf};
-  if(ios) return {...base,t:'Installer l\'appli sur ton iPhone',w:hi+' '+w,h:hi,b:'📲 Comment installer',go:'installApp()'};
+  if(ios) return {...base,ic:'📲',t:'Installer l\'appli',w:hi+' '+w,h:hi,b:'📲 Comment installer',go:'installApp()'};
   if(den) return {...base,t:'Débloquer les notifications',w:hd+' '+w,h:hd,b:'🔔 Voir comment',go:"goTo('notifs')"};
   return {...base,t:'Activer les notifications',b:'🔔 Activer maintenant',go:'notifOn()'}; }
 async function checklistItems(role){ const items=[], drv=role!=='passenger', pax=role!=='driver';
   // ⭐ L'essentiel, dans l'ordre d'importance (sur iPhone, « installer » passe par l'étape notifications)
   const n=notifItem(); if(n) items.push(n);
-  if(!isIOS()) items.push({k:'install',ic:'📲',t:'Installer l\'appli',d:'Une icône sur ton écran d\'accueil',w:'Elle s\'ouvre en un clic depuis ton écran d\'accueil, comme une vraie application, et les notifications marchent mieux. Gratuit, sans passer par le Play Store.',ok:isStandalone()||ibarGet().inst,b:'📲 Installer',go:'installApp()'});
   let nt=0, na=0, cm=(me?.car_model||'').trim();
   if(drv){ const r=await sb.from('trips').select('id',{count:'exact',head:true}).eq('driver_id',user.id); nt=r.count||0;
     items.push({k:'trip',ic:'🔁',t:'Publier ton trajet habituel',d:'Un « trajet régulier » couvre toute la semaine',w:'Un trajet régulier se publie une fois pour toute la semaine : les passagers le trouvent chaque jour sans que tu aies à republier.',ok:nt>0,b:'🚗 Publier',go:"goTo('proposer')"}); }
   if(pax){ const r=await sb.from('trip_alerts').select('id',{count:'exact',head:true}); na=r.count||0;
     items.push({k:'alert',ic:'🔔',t:'Créer une alerte trajet',d:'Sois prévenu(e) dès qu\'un trajet correspond',w:'Tu es prévenu(e) dès qu\'un conducteur publie ton trajet, sans avoir à chercher tous les jours.',ok:na>0,b:'🔔 Créer une alerte',go:'openAlert()'}); }
-  if(drv) items.push({k:'car',ic:'🚗',t:cm?'Ajouter la couleur de ta voiture':'Ajouter ton véhicule',d:'Les passagers te reconnaissent',w:'Tes passagers repèrent ta voiture plus vite au point de rendez-vous.',ok:!!(cm&&(me?.car_color||'').trim()),b:cm?'🎨 Ajouter la couleur':'🚗 Ajouter ma voiture',go:cm?"goProf('sec-car','pcc')":"goProf('sec-car','pcm')"});
-  items.push({k:'photo',ic:'📷',t:'Ajouter une photo',d:'On te reconnaît au rendez-vous',w:'On te reconnaît au point de rendez-vous, et ton profil inspire confiance.',ok:!!me?.avatar_url,b:'📷 Ajouter ma photo',go:"goProf('sec-prof','pav')"},
-    {k:'badge',ic:'🪪',t:'Obtenir le badge ✓ Vérifié',d:drv?'Identité, permis et assurance · supprimés après contrôle':'Juste ta pièce d\'identité · supprimée après contrôle',w:drv?'Les passagers réservent plus facilement avec un conducteur vérifié : identité, permis et assurance contrôlés.':'Les conducteurs acceptent plus facilement un passager vérifié. Il suffit de ta pièce d\'identité, et ce badge n\'expire pas.',ok:drv?!!me?.verified:!!(me?.verified||me?.id_verified),b:'🪪 Demander mon badge',go:"goTo('badge')"});
+  items.push({k:'badge',ic:'🪪',t:'Obtenir le badge ✓ Vérifié',d:drv?'Identité, permis et assurance · supprimés après contrôle':'Juste ta pièce d\'identité · supprimée après contrôle',w:drv?'Les passagers réservent plus facilement avec un conducteur vérifié : identité, permis et assurance contrôlés.':'Les conducteurs acceptent plus facilement un passager vérifié. Il suffit de ta pièce d\'identité, et ce badge n\'expire pas.',ok:drv?!!me?.verified:!!(me?.verified||me?.id_verified),b:'🪪 Demander mon badge',go:"goTo('badge')"});
   // ➕ En plus (facultatif : ne compte pas dans le score, pas de rappel)
   const X=[];
-  if(drv) X.push({k:'card',ic:'💳',t:'Activer le paiement par carte (conseillé)',d:'Paiement garanti, pas de monnaie à prévoir',w:'Le passager paie par carte dans l\'appli : la somme est bloquée à la réservation et tu la reçois sur ton compte après le trajet.',ok:!!me?.stripe_ready,b:'💳 Activer',go:"goTo('paiement')"},
-    {k:'paypal',ic:'🅿️',t:'Ajouter PayPal',d:'Un autre moyen pour être payé',w:'Pour les passagers qui préfèrent PayPal.',ok:!!me?.paypal_me,b:'🅿️ Ajouter',go:"goTo('paiement')"});
+  if(drv) X.push({k:'card',ic:'💳',t:'Activer le paiement par carte <span class="tag t-ok">⭐ Conseillé</span>',d:'',ok:!!me?.stripe_ready,b:'💳 Activer',go:"goTo('paiement')"});
+  X.push({k:'photo',ic:'📷',t:'Ajouter une photo',d:'',ok:!!me?.avatar_url,b:'📷 Ajouter ma photo',go:"goProf('sec-prof','pav')"});
   X.push({k:'bio',ic:'✍️',t:'Te présenter en une phrase',d:'Qui tu es, ton trajet habituel',w:'Les autres membres savent qui tu es et quel trajet tu fais d\'habitude. Ex : « Je vais à Vernon tous les jours pour le train de 7 h 15 ».',ok:!!(me?.bio||'').trim(),b:'✍️ Me présenter',go:"goProf('sec-prof','pbio')"},
     {k:'soc',ic:'👍',t:'Découvrir nos pages',d:'Nouveautés, trajets et entraide du coin',w:'Tu vois les trajets de la semaine, les nouveautés et les bons plans des partenaires.',ok:fbDone()&&igDone(),bb:`<span class="socb"><button onclick="openFB();setTimeout(()=>openChecklist(),800)" aria-label="Facebook" class="${fbDone()?'dn':''}"><img src="fb.png" alt="Facebook"></button><button onclick="openIG();setTimeout(()=>openChecklist(),800)" aria-label="Instagram" class="${igDone()?'dn':''}"><img src="ig.png" alt="Instagram"></button></span>`});
   X.forEach(x=>{ x.x=1; items.push(x); });
@@ -3524,18 +3530,18 @@ async function openChecklist(role){
   role = role || myRole();
   sheet('<h2>Pour bien démarrer</h2><div class="hint">Chargement…</div>');
   const all = await checklistItems(role), items=all.filter(i=>!i.x), X=all.filter(i=>i.x); const done = items.filter(i=>i.ok).length;
-  const row=i=>`<div class="todo ${i.ok?'done':''}"><span class="ic">${i.ok?'✅':i.ic}</span><span class="tx"><b>${i.t}</b><small>${i.d}</small></span>${i.ok?'':i.bb?i.bb:!i.go?'':`<button class="btn small${i.x?' sec':''}" onclick="closeSheet();${i.go}">Faire</button>`}</div>`;
+  const row=i=>`<div class="todo ${i.ok?'done':''}"><span class="ic">${i.ok?'✅':i.ic}</span><span class="tx"><b>${i.t}</b></span>${i.ok?'':i.bb?i.bb:!i.go?'':`<button class="btn small${i.x?' sec':''}" onclick="closeSheet();${i.go}">Faire</button>`}</div>`, ord=L=>[...L.filter(i=>!i.ok),...L.filter(i=>i.ok)];
   sheet(`<h2>${role==='passenger'?'🧍 Pour trouver un trajet':role==='both'?'🚗🧍 Pour trouver des passagers et des trajets':'🚗 Pour trouver des passagers'}</h2>
-    <div class="hint">${done}/${items.length} étapes essentielles faites</div><div class="bar"><i style="width:${Math.round(done/items.length*100)}%"></i></div>
-    <h3 style="margin:14px 0 2px">⭐ L'essentiel</h3>${items.map(row).join('')}
-    ${X.length?`<h3 style="margin:16px 0 2px">➕ En plus <small style="font-weight:400;color:var(--m)">(facultatif)</small></h3>${X.map(row).join('')}`:''}
+    <div class="hint">Ton profil ${done}/${items.length}</div><div class="bar"><i style="width:${Math.round(done/items.length*100)}%"></i></div>
+    <h3 style="margin:14px 0 2px">⭐ L'essentiel</h3>${ord(items).map(row).join('')}
+    ${X.length?`<h3 style="margin:16px 0 2px">➕ En plus <small style="font-weight:400;color:var(--m)">(facultatif)</small></h3>${ord(X).map(row).join('')}`:''}
     <button class="btn sec" style="margin-top:14px" onclick="closeSheet();render()">C'est noté</button>`);
 }
 async function loadProgress(){
   const el=$('#progress'); if(!el||!user) return;
   const items = (await checklistItems(myRole())).filter(i=>!i.x); const done=items.filter(i=>i.ok).length, pct=Math.round(done/items.length*100);
   if(pct===100){ el.innerHTML=''; return; }
-  el.innerHTML=`<div class="card"><h3>Ton profil est complété à ${pct} %</h3><div class="bar"><i style="width:${pct}%"></i></div>
+  el.innerHTML=`<div class="card"><h3>Ton profil ${done}/${items.length}</h3><div class="bar"><i style="width:${pct}%"></i></div>
     <div class="hint">Plus ton profil est complet, plus tu trouveras ${myRole()==='passenger'?'facilement un trajet':myRole()==='both'?'facilement des passagers et des trajets':'de passagers'}.</div>
     <button class="btn small" onclick="openChecklist()">Voir ce qu'il reste (${items.length-done})</button></div>`;
 }

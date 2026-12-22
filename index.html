@@ -85,7 +85,7 @@ header{position:relative}.hchat{position:absolute;top:16px;right:14px;width:46px
 .hook .hkb{display:block;width:100%;margin-top:12px;font-size:16px}.hook .hkf{text-align:center;font-size:12.5px;margin-top:4px;color:#047857}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:14px 0 4px}.steps div{background:#fff;border-radius:12px;padding:8px 4px;text-align:center;border:1px solid #d1fae5}.steps span{display:block;font-size:22px}.steps b{display:block;font-size:12.5px;color:#065f46}.steps small{display:block;font-size:11px;color:var(--m);line-height:1.3;margin-top:2px}
 .hist{margin-top:12px}.hist p{margin:4px 0 0}.hist .clip{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.soc{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:10px}.soc a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--t);font-weight:700;font-size:13px}.soc img{width:40px;height:40px}
+.soc{display:flex;gap:22px;justify-content:center;align-items:center;margin-top:10px}.soc a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--t);font-weight:700;font-size:13px}.soc img{width:40px;height:40px}.nvb{display:block;width:calc(100% - 8px);margin:10px 4px 0;text-align:left;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:14px;padding:12px 14px;font:inherit;font-size:15px;cursor:pointer}.socb{display:flex;gap:8px;flex:none}.socb button{border:0;background:none;padding:2px;cursor:pointer}.socb img{width:34px;height:34px;display:block}.socb .dn{opacity:.35}
 .spread{background:#fff;border:1px solid var(--b);border-radius:14px;padding:12px;margin:16px 4px 0;text-align:center}
 .alrt{display:block;width:calc(100% - 8px);margin:0 4px 10px;background:#fef3c7;border:1px solid #fcd34d;color:#78350f;border-radius:12px;padding:10px 12px;font:inherit;font-weight:700;text-align:left;cursor:pointer}
 .welc{position:relative;background:#fff;border:1px solid #a7f3d0;border-left:5px solid var(--g);border-radius:14px;padding:12px 14px;margin:10px 12px 0;font-size:14px;line-height:1.45}
@@ -334,7 +334,7 @@ function addEyes(root){ (root||document).querySelectorAll('input[type=password]:
 new MutationObserver(()=>addEyes()).observe(document.documentElement,{childList:true,subtree:true});
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html;$('#bg').style.display='flex';}
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-22a'; let _vChk=0;
+const APP_V='2026-12-22b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -374,8 +374,16 @@ async function loadMe(){
   const { data:{ session } } = await sb.auth.getSession();
   user = session?.user || null;
   me = user ? (await sb.from('profiles').select('*').eq('id', user.id).single()).data : null;
-  if(me){ try{ me.sex=(await sb.from('profile_private').select('sex').eq('id',user.id).maybeSingle()).data?.sex||null; }catch(_){} }
+  if(me){ try{ me.sex=(await sb.from('profile_private').select('sex').eq('id',user.id).maybeSingle()).data?.sex||null; }catch(_){} visitInit(); }
 }
+// Date de la visite précédente (gardée sur le compte) : sert à la ligne « 🆕 nouveaux trajets depuis ta dernière visite »
+let PREV_VISIT=null;
+function visitInit(){ if(!user||!me) return; let lv=+PREF('lv')||0, pv=+PREF('pv')||0;
+  try{ lv=Math.max(lv,+localStorage.getItem('covoit_lv_'+user.id)||0); pv=Math.max(pv,+localStorage.getItem('covoit_pv_'+user.id)||0); }catch(e){}
+  const now=Date.now(); if(lv && now-lv>30*6e4) pv=lv; PREV_VISIT=pv?new Date(pv):null;
+  try{ localStorage.setItem('covoit_lv_'+user.id,now); localStorage.setItem('covoit_pv_'+user.id,pv||0); }catch(e){}
+  setPref({lv:now,pv:pv||0}); }
+const isNewTrip = t => !!(PREV_VISIT && user && t.driver_id!==user.id && myRole()!=='driver' && t.created_at && new Date(t.created_at)>PREV_VISIT);
 
 let _nPrev=null;
 async function refreshNotif(){
@@ -680,15 +688,15 @@ const payTodo = ()=>!me?.stripe_ready && !me?.paypal_me && me?.accepts_cash==nul
 const cardAmt = a=>Math.round((a*1.1+0.4)*100)/100;
 const payChoice = (b, d, amt, t) => { if(t?.is_test) d={...d,stripe_ready:false}; const sel=b.pay_method, btns=[], cls=k=>`btn small ${sel===k?'':'sec'}`, mark=k=>sel===k?' ✓':'';
   const later = t && cardOpen(t) > new Date();
-  if(d.stripe_ready) btns.push(later ? `<button class="btn small sec" onclick="toast('Le paiement par carte sera possible à partir du ${cardOpen(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} (6 jours avant le départ)')">💳 Carte · ${eur(cardAmt(amt))} · dès le ${cardOpen(t).toLocaleDateString('fr-FR',{day:'numeric',month:'numeric'})}</button>` : `<button class="${cls('card')}" onclick="payCard('${b.id}',this)">💳 Carte · ${eur(cardAmt(amt))}${mark('card')}</button>`);
+  if(d.stripe_ready) btns.push(later ? `<button class="btn small sec" onclick="toast('Le paiement par carte sera possible à partir du ${cardOpen(t).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} (6 jours avant le départ)')">💳 Carte (conseillé) · ${eur(cardAmt(amt))} · dès le ${cardOpen(t).toLocaleDateString('fr-FR',{day:'numeric',month:'numeric'})}</button>` : `<button class="${cls('card')}" onclick="payCard('${b.id}',this)">💳 Carte (conseillé) · ${eur(cardAmt(amt))}${mark('card')}</button>`);
   if(d.accepts_cash!==false) btns.push(`<button class="${cls('cash')}" onclick="payCash('${b.id}',${amt},'${jsq(d.first_name||'au conducteur')}')">💶 Espèces · ${eur(amt)}${mark('cash')}</button>`);
   if(d.paypal_me) btns.push(`<a class="${cls('paypal')}" href="${payLink(d.paypal_me, amt)}" target="_blank" rel="noopener" onclick="setPay('${b.id}','paypal')">🅿️ PayPal · ${eur(amt)}${mark('paypal')}</a>`);
   if(!btns.length) return '<div class="hint">Règle ta part directement au conducteur.</div>';
   const name=esc(d.first_name||'Le conducteur');
-  return `<div class="hint" style="margin-top:8px"><b>Comment veux-tu payer ?</b></div><div class="chips" style="margin-top:4px">${btns.join('')}</div>`
+  return `<div class="hint" style="margin-top:8px"><b>Comment veux-tu payer ?</b></div><div class="chips" style="margin-top:4px">${btns.join('')}</div>${d.stripe_ready&&!sel?'<div class="hint" style="margin-top:4px">💳 Carte conseillée : paiement sécurisé, pas besoin de monnaie, et rien n\'est encaissé avant le trajet.</div>':''}`
     + (sel ? `<div class="note" style="margin-top:6px">✅ Choix enregistré : <b>${PAY_NAME[sel]}</b>. ${name} est prévenu. Tu peux encore changer.</div>`
            : `<div class="hint" style="margin-top:4px">Choisis un moyen : ${name} sera prévenu.</div>`)
-    + (d.stripe_ready?'<div class="hint" style="margin-top:4px">💳 Carte : la somme est seulement <b>bloquée</b> sur ta carte, débitée après le trajet et libérée s\'il est annulé (+ frais de service : 10 % + 0,40 €).</div>':''); };
+    + (d.stripe_ready?'<div class="hint" style="margin-top:4px">💳 Carte conseillée : paiement sécurisé, pas besoin de monnaie. La somme est seulement <b>bloquée</b> sur ta carte, débitée après le trajet et libérée s\'il est annulé (+ frais de service : 10 % + 0,40 €).</div>':''); };
 const payStateHTML = (b, past, name) => b.pay_state==='held' ? (past
     ? `<div class="note">💳 <b>Paiement garanti</b> : la somme est encore bloquée sur ta carte.<br>Le trajet s'est bien passé ? Valide-le pour payer ${esc(name)}. Sans action de ta part, c'est validé automatiquement 12 h après le départ.</div><div class="chips"><button class="btn small" onclick="captureB('${b.id}',this)">✔️ Trajet effectué</button><button class="btn small sec" onclick="reportUser(null,'${b.id}')">🚩 Un problème ?</button></div>`
     : `<div class="note">💳 <b>Paiement garanti</b> : la somme est bloquée sur ta carte. Elle sera débitée après le trajet, et libérée s'il est annulé.</div>`)
@@ -731,7 +739,7 @@ function searchDays(data, others){ const G=[]; data.forEach(t=>{ const k=dayLong
   const openAll=data.length<=6;
   return G.map((g,i)=>{ const mn=Math.min(...g.L.map(t=>+t.price||0)), n=g.L.length;
     return `<details class="dgrp"${i===0||openAll?' open':''}><summary class="dayh st">${g.k} <small>· ${n} trajet${n>1?'s':''}${mn>0?' · dès '+eur(mn):''}</small></summary>`
-      +g.L.map((t,j)=>(j===3?`<div id="more${i}" style="display:none">`:'')+`<div class="sres" data-dep="${t.depart_at}">`+tripCard(t, user && t.driver_id===user.id ? '<span style="color:var(--m)">Ton trajet</span>' : undefined, true).replace('<div class="meta">',regChips(others[t.id],t)+'<div class="meta">')+'</div>').join('')
+      +g.L.map((t,j)=>(j===3?`<div id="more${i}" style="display:none">`:'')+`<div class="sres" data-dep="${t.depart_at}">`+tripCard(t, user && t.driver_id===user.id ? '<span style="color:var(--m)">Ton trajet</span>' : undefined, true).replace('<div class="meta">',(isNewTrip(t)?'<span class="tag" style="background:#fef3c7;color:#92400e;margin:0 0 6px">🆕 Nouveau</span>':'')+regChips(others[t.id],t)+'<div class="meta">')+'</div>').join('')
       +(n>3?`</div><button class="btn sec" id="morb${i}" style="margin:6px 0 10px" onclick="$('#more${i}').style.display='';this.remove()">Voir les ${n-3} autres trajets ${/^aujourd/i.test(g.k)?'d\'aujourd\'hui':/^demain/i.test(g.k)?'de demain':'de ce jour'}</button>`:'')+'</details>'; }).join(''); }
 function setMode(m){ mode=m; try{localStorage.setItem('covoit_mode',m)}catch(e){}
   go(m==='driver' ? 'offer' : 'search'); }
@@ -794,9 +802,11 @@ async function render(){
         data.forEach(t=>{ const r=(rv||[]).filter(r=>r.driver_id===t.driver_id&&r.from_place===t.to_place&&r.to_place===t.from_place&&dk(r.depart_at)===dk(t.depart_at)&&new Date(r.depart_at)>new Date(t.depart_at)).sort((a,b)=>new Date(a.depart_at)-new Date(b.depart_at))[0];
           if(r) t._ret=hm(new Date(r.depart_at)); }); } }catch(e){}
     if (rid!==RID) return;
+    const NEWT=data.filter(isNewTrip); if(!NEWT.length) window._onlyNew=0; if(window._onlyNew) data=NEWT;
+    const nvb=NEWT.length?`<button class="nvb" onclick="window._onlyNew=${window._onlyNew?0:1};render()">🆕 <b>${NEWT.length} nouveau${NEWT.length>1?'x':''} trajet${NEWT.length>1?'s':''}</b> ${window._onlyNew?'· <u>Voir tous les trajets</u>':'depuis ta dernière visite · <u>Voir</u>'}</button>`:'';
     if(filter.from||filter.to){ const k=[filter.from,filter.to,filter.date,filter.period].join('|'); window._logged=window._logged||new Set();
       if(!window._logged.has(k)){ window._logged.add(k); visCount('s'); sb.rpc('log_search',{p_from:filter.from||'',p_to:filter.to||'',p_date:filter.date||null,p_period:filter.date?'date':filter.period,p_results:data.length}).then(()=>{},()=>{}); } }
-    $('#list').style.minHeight=''; $('#list').innerHTML = `<div id="toproutes"></div><h3 style="margin:16px 4px 8px" id="ncount">${data.length} trajet${data.length>1?'s':''}</h3>${!user&&data.length&&hookClosed?`<div style="margin:0 4px 10px"><button class="btn" style="margin:0" onclick="go('profile')">Créer mon compte</button><div class="hint" style="text-align:center;margin:4px 0 0">✅ Gratuit, en 1 minute, pour réserver ta place</div></div>`:''}${data.length?`<button class="alrt" onclick="openAlert()">🔔 Pas ton horaire ? Me prévenir des nouveaux trajets${filter.from||filter.to?` ${esc(filter.from||'Partout')} → ${esc(filter.to||'Partout')}`:''}</button>`:''}<div id="gone"></div>` +
+    $('#list').style.minHeight=''; $('#list').innerHTML = `<div id="toproutes"></div>${nvb}<h3 style="margin:16px 4px 8px" id="ncount">${data.length} trajet${data.length>1?'s':''}</h3>${!user&&data.length&&hookClosed?`<div style="margin:0 4px 10px"><button class="btn" style="margin:0" onclick="go('profile')">Créer mon compte</button><div class="hint" style="text-align:center;margin:4px 0 0">✅ Gratuit, en 1 minute, pour réserver ta place</div></div>`:''}${data.length?`<button class="alrt" onclick="openAlert()">🔔 Pas ton horaire ? Me prévenir des nouveaux trajets${filter.from||filter.to?` ${esc(filter.from||'Partout')} → ${esc(filter.to||'Partout')}`:''}</button>`:''}<div id="gone"></div>` +
       (searchDays(data, others) ||
        (!user&&filter.from&&filter.to?visCard():'')+`<div class="empty">Aucun trajet ${filter.period!=='all'&&!filter.date?'sur cette période':'pour l\'instant'}.${filter.period!=='all'&&!filter.date?`<br><button class="link" onclick="filter.period='all';render()">Voir tous les trajets à venir</button>`:''}${filter.from&&filter.to?'<div id="sdem"></div>':''}<br><br><button class="btn sec" onclick="go('offer')">Proposer un trajet</button></div>`) +
       '<div id="near"></div>' + `<div id="pstats" class="hint" style="text-align:center;margin:14px 8px 0"></div>${data.length?'':`<button class="alrt" style="margin-top:12px" onclick="openAlert()">🔔 Me prévenir des nouveaux trajets${filter.from||filter.to?` ${esc(filter.from||'Partout')} → ${esc(filter.to||'Partout')}`:''}</button>`}<div class="spread"><b>💚 Fais connaître Covoit' Andelys</b><div class="hint" style="margin:4px 0 8px">Plus on est nombreux, plus il y a de trajets pour tout le monde.</div><button class="btn small" style="width:auto;margin:0" onclick="inviteFriend()">📣 Inviter un ami, un collègue ou un voisin</button>${socHtml()}</div><button class="link" style="display:block;margin:14px auto 0" onclick="openFAQ()">❓ Questions fréquentes : légal, assurance, prix, installation…</button>`;
@@ -976,8 +986,8 @@ async function render(){
       <div class="hint">Le modèle et la couleur sont visibles sur tes trajets. La plaque n'est montrée qu'aux passagers que tu as acceptés.</div>
       <button class="btn" onclick="saveName()">Enregistrer</button></details>
       <details class="card dgrp psec" id="sec-pay" ontoggle="psecT(this)"><summary><b>💳 Paiement</b>${payTodo()?' <span class="tag" style="background:#ffedd5;color:#9a3412">⚠️ à choisir</span>':sm([me?.stripe_ready&&'Carte ✓',me?.accepts_cash===true&&'Espèces ✓',me?.paypal_me&&'PayPal ✓'].filter(Boolean).join(' · ')||'à configurer')}</summary>
-      <div class="hint" style="margin-top:0">Si tu conduis : comment veux-tu être payé par tes passagers ? <b>Conseil : propose les deux</b>, le passager choisit.</div>
-      <h4 style="margin:12px 0 4px">💳 Carte bancaire <span class="tag t-ok">⭐ Paiement garanti, pas de monnaie à prévoir</span></h4>${me?.stripe_ready
+      <div class="hint" style="margin-top:0">Si tu conduis : comment veux-tu être payé par tes passagers ? <b>Conseil : active la carte</b>, et garde les espèces en plus si tu veux : le passager choisit.</div>
+      <h4 style="margin:12px 0 4px">💳 Carte bancaire <span class="tag t-ok">⭐ Conseillé : paiement garanti, pas de monnaie à prévoir</span></h4>${me?.stripe_ready
         ? `<div class="note">✅ <b>Carte activée</b> : tu recevras tes paiements automatiquement après chaque trajet. Tu n'as plus rien à faire.</div>`
         : `<div class="hint" id="stst"></div><button class="btn" id="stbtn" onclick="stripeOnboard()">💳 Activer le paiement par carte</button>`}
       <details style="margin:6px 0"><summary style="cursor:pointer;color:var(--g);font-weight:700;padding:4px 0">ℹ️ Comment ça marche ?</summary><div class="hint">${me?.stripe_ready?'':'Tu crées ton compte de réception Stripe (téléphone, IBAN, parfois pièce d\'identité, environ 5 à 10 minutes). Gratuit pour le conducteur. '}La somme est bloquée sur la carte du passager à la réservation (<b>paiement garanti</b>) et encaissée après le trajet. ${PAYOUT_TXT} Les frais de service (10 % + 0,40 €) sont payés par le passager.</div></details>
@@ -2691,23 +2701,41 @@ async function doWarn(id,btn){ const m=$('#wmsg').value.trim(); if(m.length<5) r
   toast('Avertissement envoyé ⚠️'); closeSheet(); loadReports(); }
 
 /* ======== Bulles d'activité de la communauté ======== */
-let FEEDQ=[], feedBusy=false, feedTimer=null;
+let FEEDQ=[], feedBusy=false, feedTimer=null, FEED_N=0;
 async function setNotifPref(k,el){ const on=el.checked; const {data,error}=await sb.rpc('set_notif_pref',{p_key:k,p_on:on}); if(error){ el.checked=!on; return toast('⚠️ Pas enregistré : '+errMsg(error)); } if(me) me.notif_off=data||[]; toast(on?'✅ Activé':'🔕 Tu ne recevras plus ce type de message'); }
-function feedOn(){ try{ return localStorage.getItem('covoit_feed')!=='off'; }catch(e){ return true; } }
-function setFeed(cb){ try{ localStorage.setItem('covoit_feed', cb.checked?'on':'off'); }catch(e){} toast(cb.checked?'Bulles d\'activité activées':'Bulles d\'activité désactivées'); }
+// Choix du membre gardés sur son compte (même sur un autre téléphone), avec une copie sur le téléphone
+const PREF = k => (me?.prefs||{})[k];
+function setPref(o){ if(!user||!me) return; me.prefs={...(me.prefs||{}),...o}; try{ sb.rpc('set_prefs',{p:o}).then(()=>{},()=>{}); }catch(_){} }
+function feedOn(){ if(PREF('feed_off')!==undefined) return !PREF('feed_off'); try{ return localStorage.getItem('covoit_feed')!=='off'; }catch(e){ return true; } }
+function setFeed(cb){ try{ localStorage.setItem('covoit_feed', cb.checked?'on':'off'); }catch(e){} setPref({feed_off:!cb.checked}); toast(cb.checked?'Bulles d\'activité activées':'Bulles d\'activité désactivées'); }
 async function loadFeed(){
-  if(!feedOn() || document.hidden) return;
-  let last=0, seen=[]; try{ last=+(localStorage.getItem('covoit_feed_last')||0); seen=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); }catch(e){}
+  if(!feedOn() || document.hidden || FEED_N>=2) return;
   const since=new Date(Date.now()-7*864e5).toISOString();
   const {data}=await sb.from('community_feed').select('*').gt('created_at',since).is('stopped_at',null).order('id',{ascending:false}).limit(40);
-  if(!data?.length) return; const S=new Set(seen), age=f=>Date.now()-new Date(f.created_at);
-  const fresh=data.filter(f=>f.id>last||!last).filter(f=>!S.has(f.id)&&!FEEDQ.some(q=>q.id===f.id)).filter(f=>!user||f.actor!==user.id)
-    .filter(f=>f.kind==='imminent'?age(f)<30*6e4:['admin','badge','verifie','palier'].includes(f.kind)?true:age(f)<2*864e5);
-  const RK={imminent:0,palier:1,admin:2,verifie:3,badge:3}; fresh.sort((x,y)=>(RK[x.kind]??4)-(RK[y.kind]??4)||y.id-x.id);
-  FEEDQ.push(...fresh.slice(0,3)); showFeed(); }
-function feedSeen(id){ try{ const a=JSON.parse(localStorage.getItem('covoit_feed_seen')||'[]'); if(!a.includes(id)) a.push(id); localStorage.setItem('covoit_feed_seen',JSON.stringify(a.slice(-150))); }catch(e){} }
+  if(!data?.length) return;
+  const maxId=Math.max(...data.map(f=>+f.id||0)), age=f=>Date.now()-new Date(f.created_at), pax=myRole()!=='driver';
+  let mark=0; try{ mark=Math.max(+(PREF('feed_mark')||0), +(localStorage.getItem('covoit_feed_mark')||0)); }catch(e){}
+  // bulles utiles seulement : plus de bulles « nouveau trajet » (remplacées par la ligne 🆕 de la liste)
+  const ok=f=>(!user||f.actor!==user.id) && (f.kind==='imminent' ? pax&&age(f)<30*6e4 : ['admin','palier','badge','verifie'].includes(f.kind) ? true : ['membre','resa'].includes(f.kind) ? age(f)<2*864e5 : false);
+  let fresh=data.filter(ok).filter(f=>!mark||+f.id>mark).filter(f=>!FEEDQ.some(q=>q.id===f.id));
+  if(!mark) fresh=fresh.filter(f=>f.kind==='palier'||f.kind==='admin');  // 1re ouverture (nouveau téléphone…) : pas d'avalanche
+  const pal=fresh.filter(f=>f.kind==='palier').sort((a,b)=>b.id-a.id)[0];  // seulement le palier le plus récent
+  fresh=fresh.filter(f=>f.kind!=='palier'||f===pal);
+  const mb=fresh.filter(f=>f.kind==='membre'); fresh=fresh.filter(f=>f.kind!=='membre');
+  if(mb.length && Date.now()-(+PREF('memb_at')||0)>20*36e5){   // nouveaux membres regroupés, une fois par jour
+    const N=[...new Set(mb.map(f=>(String(f.title).match(/👋\s*(.+?)\s+vient de nous rejoindre/)||[])[1]).filter(Boolean))];
+    if(N.length===1) fresh.push(mb[0]);
+    else if(N.length>1){ const L=N.length>3?[...N.slice(0,3),(N.length-3)+' autre'+(N.length>4?'s':'')]:N;
+      fresh.push({id:'m'+mb[0].id,kind:'membre',title:`👋 ${N.length} nouveaux voisins : ${L.slice(0,-1).join(', ')} et ${L.at(-1)}`,body:'Bienvenue sur Covoit\' Andelys !'}); }
+  }
+  const RK={imminent:0,admin:1,palier:2,verifie:3,badge:3,resa:4,membre:5};
+  fresh.sort((x,y)=>(RK[x.kind]??9)-(RK[y.kind]??9));
+  const take=fresh.slice(0,Math.max(0,(mark?2:1)-FEED_N-FEEDQ.length)); FEEDQ.push(...take); if(take.some(f=>f.kind==='membre')) setPref({memb_at:Date.now()});
+  if(maxId>mark){ try{ localStorage.setItem('covoit_feed_mark',maxId); }catch(e){} setPref({feed_mark:maxId}); }
+  showFeed(); }
+
 function showFeed(){
-  if(feedBusy || !FEEDQ.length || $('#tact')) return; ibarPause(); const f=FEEDQ.shift(), el=$('#feedb'); if(!el) return; feedBusy=true; feedSeen(f.id);
+  if(feedBusy || !FEEDQ.length || $('#tact')) return; ibarPause(); const f=FEEDQ.shift(), el=$('#feedb'); if(!el) return; feedBusy=true; FEED_N++;
   const bdg=f.kind==='badge'&&user&&!vOK(), go2=f.kind==='palier'?'inviter':f.kind==='resa'?(user?'chercher':'proposer'):(f.link||'');
   el.innerHTML=`<b>${esc(f.title)}</b>${bdg?'<small>Et toi ? <u>Obtenir le mien →</u></small>':f.body?`<small>${esc(f.body)}</small>`:''}${f.trip_id?'<small style="display:block;margin-top:2px;text-decoration:underline">Voir le trajet →</small>':!bdg&&f.link&&LK_FEED[f.link]?`<small style="display:block;margin-top:2px;text-decoration:underline">${f.link==='badge'&&me?.verified?'Voir mon badge →':LK_FEED[f.link]}</small>`:''}<button aria-label="Fermer" onclick="event.stopPropagation();hideFeed()">✕</button>`;
   el.onclick=()=>{ hideFeed(); if(bdg) return goTo('badge'); if(go2) return goTo(go2); if(f.trip_id) openFeedTrip(f.trip_id); };
@@ -2854,8 +2882,8 @@ function welcomeHtml(){ if(!user||!me) return ''; const h=new Date().getHours(),
   if(x){ const why=nt?'pour ne rater aucune réservation ni aucun message':(x.d||'').charAt(0).toLowerCase()+(x.d||'').slice(1);
     td=`<div class="wtodo" style="margin-top:10px;border-radius:12px;padding:8px 10px;${nt?'background:#fff7ed;border:2px solid #fb923c':'background:#f0fdfa;border:1px solid #99f6e4'}"><div style="${nt?'color:#9a3412':''}">${nt?'⚠️':x.ic} <b>${x.t}</b> ${why?'· '+esc(why):''}</div>
       <div class="wa" style="align-items:center">${x.go?`<button class="btn small" onclick="${x.go}">${x.b}</button>`:''}<button class="btn small sec" onclick="todoSnooze('${x.k}')">Plus tard</button><button class="link" style="margin-left:auto;font-size:13px" onclick="openChecklist()">Ton profil ${n-L.length}/${n} ▸</button></div></div>`; }
-  else if(n&&!L.length){ const k='covoit_cldone_'+user.id; let seen=null; try{ seen=localStorage.getItem(k); }catch(e){}
-    if(!seen){ try{ localStorage.setItem(k,'1'); }catch(e){} td=`<div class="wtodo" style="margin-top:10px;border-radius:12px;padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4">🎉 <b>Ton profil est complet, merci !</b></div>`; } }
+  else if(n&&!L.length){ const k='covoit_cldone_'+user.id; let seen=PREF('cldone'); try{ seen=seen||localStorage.getItem(k); }catch(e){}
+    if(!seen){ try{ localStorage.setItem(k,'1'); }catch(e){} setPref({cldone:1}); td=`<div class="wtodo" style="margin-top:10px;border-radius:12px;padding:8px 10px;background:#f0fdfa;border:1px solid #99f6e4">🎉 <b>Ton profil est complet, merci !</b></div>`; } }
   return `<div class="welc"><div class="wh">${h>=18||h<5?'Bonsoir':'Bonjour'}${fn?' '+fn:''} 👋</div><div>${WELC?welcomeInfo():'<span class="hint">…</span>'}</div>${td}</div>`; }
 function anncCar(){ clearInterval(_acT); const c=$('#acar'); if(!c||c.children.length<2) return; const idx=()=>Math.round(c.scrollLeft/c.clientWidth);
   const dots=()=>document.querySelectorAll('#adots i').forEach((d,i)=>d.classList.toggle('on',i===idx()));
@@ -3415,13 +3443,15 @@ async function showMeetMap(id, t){ try{ await loadLeaflet(); }catch(e){ return; 
 /* ======== Accueil des nouveaux membres & profil à compléter ======== */
 const FB_URL = 'https://www.facebook.com/share/1FZ1LfJeSh/';
 const IG_URL='https://www.instagram.com/covoitandelys';
-function socHtml(){ return `<div class="soc"><a href="${FB_URL}" aria-label="Page Facebook Covoit' Andelys" target="_blank" rel="noopener" onclick="try{localStorage.setItem('covoit_fb','1')}catch(e){}"><img src="fb.png" alt="Facebook"></a><a href="${IG_URL}" aria-label="Instagram @covoitandelys" target="_blank" rel="noopener"><img src="ig.png" alt="Instagram"></a></div>`; }
-function openFB(){ try{ localStorage.setItem('covoit_fb','1'); }catch(e){} window.open(FB_URL,'_blank'); }
-const fbDone = () => { try{ return localStorage.getItem('covoit_fb')==='1'; }catch(e){ return false; } };
+function socHtml(){ return `<div class="soc"><a href="${FB_URL}" aria-label="Page Facebook Covoit' Andelys" target="_blank" rel="noopener" onclick="try{localStorage.setItem('covoit_fb','1')}catch(e){};setPref({fb:1})"><img src="fb.png" alt="Facebook"></a><a href="${IG_URL}" aria-label="Instagram @covoitandelys" target="_blank" rel="noopener" onclick="try{localStorage.setItem('covoit_ig','1')}catch(e){};setPref({ig:1})"><img src="ig.png" alt="Instagram"></a></div>`; }
+function openFB(){ try{ localStorage.setItem('covoit_fb','1'); }catch(e){} setPref({fb:1}); window.open(FB_URL,'_blank'); }
+function openIG(){ try{ localStorage.setItem('covoit_ig','1'); }catch(e){} setPref({ig:1}); window.open(IG_URL,'_blank'); }
+const igDone = () => { if(PREF('ig')) return true; try{ return localStorage.getItem('covoit_ig')==='1'; }catch(e){ return false; } };
+const fbDone = () => { if(PREF('fb')) return true; try{ return localStorage.getItem('covoit_fb')==='1'; }catch(e){ return false; } };
 const fbAsked = () => { try{ return !!localStorage.getItem('covoit_fb'); }catch(e){ return true; } };
 const fbButton = () => `<button class="btn sec" style="background:#e7f0ff;color:#1d4ed8" onclick="openFB()">👍 Suis-nous sur Facebook</button>`;
 const welcomeKey = () => 'covoit_welcome_' + (user?.id||'');
-async function maybeWelcome(){ try{ if(localStorage.getItem('covoit_next')||!user||!me||localStorage.getItem(welcomeKey())) return;
+async function maybeWelcome(){ try{ if(localStorage.getItem('covoit_next')||!user||!me||localStorage.getItem(welcomeKey())||PREF('welc')) return;
   const keep=r=>{ try{ localStorage.setItem(welcomeKey(),r); localStorage.setItem('covoit_role_'+user.id,r); }catch(_){} };
   const md=user.user_metadata&&user.user_metadata.role; if(md) return keep(md);   // déjà répondu (sur un autre appareil)
   if(me.is_admin||(me.created_at&&Date.now()-new Date(me.created_at)>2*864e5)){ try{ localStorage.setItem(welcomeKey(),'ancien'); }catch(_){} return; }   // compte déjà ancien (connexion sur un nouveau téléphone ou depuis Facebook) : pas d'accueil « nouveau membre »
@@ -3439,14 +3469,14 @@ function openWelcome(){
     </div>`);
 }
 function welcomeRole(r){
-  try{ localStorage.setItem(welcomeKey(), r||'later'); }catch(e){}
+  try{ localStorage.setItem(welcomeKey(), r||'later'); }catch(e){} setPref({welc:r||'later'});
   if(!r){ closeSheet(); return; }
-  try{ localStorage.setItem('covoit_role_'+user.id, r); }catch(e){} sb.auth.updateUser({data:{role:r}}).catch(()=>{});
+  try{ localStorage.setItem('covoit_role_'+user.id, r); }catch(e){} if(user.user_metadata) user.user_metadata.role=r; else user.user_metadata={role:r}; sb.auth.updateUser({data:{role:r}}).catch(()=>{});
   mode = r==='passenger' ? 'passenger' : 'driver'; try{localStorage.setItem('covoit_mode',mode)}catch(e){}
   if(!pushOK()&&nudgeHtml()) return sheet(`<h2>✅ Compte créé ! Dernière étape</h2><div class="hint">Pour être prévenu(e) des réservations, des messages et des trajets qui t'intéressent :</div><div class="note" style="margin-top:8px">${nudgeHtml()}</div><button class="link" style="width:100%;margin-top:12px" onclick="openChecklist('${r}')">Plus tard</button>`);
   openChecklist(r);
 }
-const myRole = () => { try{ return localStorage.getItem('covoit_role_'+user?.id) || (mode==='driver'?'driver':'passenger'); }catch(e){ return 'passenger'; } };
+const myRole = () => { const md=user?.user_metadata?.role; if(['driver','passenger','both'].includes(md)) return md; try{ return localStorage.getItem('covoit_role_'+user?.id) || (mode==='driver'?'driver':'passenger'); }catch(e){ return 'passenger'; } };
 // Une seule liste « profil » : carte de l'accueil, carte « complété à … % » du Profil et fenêtre « Pour bien démarrer »
 function notifItem(){ const fb=inFB(), ios=isIOS()&&!isStandalone(), napi='Notification' in window, den=napi&&Notification.permission==='denied';
   if(!fb&&!ios&&!napi) return null;
@@ -3471,9 +3501,10 @@ async function checklistItems(role){ const items=[], drv=role!=='passenger', pax
     {k:'badge',ic:'🪪',t:'Obtenir le badge ✓ Vérifié',d:drv?'Identité, permis et assurance · supprimés après contrôle':'Juste ta pièce d\'identité · supprimée après contrôle',w:drv?'Les passagers réservent plus facilement avec un conducteur vérifié : identité, permis et assurance contrôlés.':'Les conducteurs acceptent plus facilement un passager vérifié. Il suffit de ta pièce d\'identité, et ce badge n\'expire pas.',ok:drv?!!me?.verified:!!(me?.verified||me?.id_verified),b:'🪪 Demander mon badge',go:"goTo('badge')"});
   // ➕ En plus (facultatif : ne compte pas dans le score, pas de rappel)
   const X=[];
-  if(drv) X.push({k:'pay',ic:'💶',t:'Ajouter PayPal ou la carte',d:'Tu reçois ta participation même sans espèces',w:'Beaucoup de passagers n\'ont pas d\'espèces sur eux : avec PayPal ou la carte, tu reçois quand même ta participation.',ok:!!(me?.stripe_ready||me?.paypal_me),b:'💶 Choisir',go:"goTo('paiement')"});
+  if(drv) X.push({k:'card',ic:'💳',t:'Activer le paiement par carte (conseillé)',d:'Paiement garanti, pas de monnaie à prévoir',w:'Le passager paie par carte dans l\'appli : la somme est bloquée à la réservation et tu la reçois sur ton compte après le trajet.',ok:!!me?.stripe_ready,b:'💳 Activer',go:"goTo('paiement')"},
+    {k:'paypal',ic:'🅿️',t:'Ajouter PayPal',d:'Un autre moyen pour être payé',w:'Pour les passagers qui préfèrent PayPal.',ok:!!me?.paypal_me,b:'🅿️ Ajouter',go:"goTo('paiement')"});
   X.push({k:'bio',ic:'✍️',t:'Te présenter en une phrase',d:'Qui tu es, ton trajet habituel',w:'Les autres membres savent qui tu es et quel trajet tu fais d\'habitude. Ex : « Je vais à Vernon tous les jours pour le train de 7 h 15 ».',ok:!!(me?.bio||'').trim(),b:'✍️ Me présenter',go:"goProf('sec-prof','pbio')"},
-    {k:'fb',ic:'👍',t:'Suivre la page Facebook',d:'Nouveautés, trajets et entraide du coin',w:'Tu vois les trajets de la semaine, les nouveautés et les bons plans des partenaires.',ok:fbDone(),b:'👍 Voir la page',go:'openFB()'});
+    {k:'soc',ic:'👍',t:'Découvrir nos pages',d:'Nouveautés, trajets et entraide du coin',w:'Tu vois les trajets de la semaine, les nouveautés et les bons plans des partenaires.',ok:fbDone()&&igDone(),bb:`<span class="socb"><button onclick="openFB();setTimeout(()=>openChecklist(),800)" aria-label="Facebook" class="${fbDone()?'dn':''}"><img src="fb.png" alt="Facebook"></button><button onclick="openIG();setTimeout(()=>openChecklist(),800)" aria-label="Instagram" class="${igDone()?'dn':''}"><img src="ig.png" alt="Instagram"></button></span>`});
   X.forEach(x=>{ x.x=1; items.push(x); });
   return items; }
 let CL=null;
@@ -3493,8 +3524,8 @@ async function openChecklist(role){
   role = role || myRole();
   sheet('<h2>Pour bien démarrer</h2><div class="hint">Chargement…</div>');
   const all = await checklistItems(role), items=all.filter(i=>!i.x), X=all.filter(i=>i.x); const done = items.filter(i=>i.ok).length;
-  const row=i=>`<div class="todo ${i.ok?'done':''}"><span class="ic">${i.ok?'✅':i.ic}</span><span class="tx"><b>${i.t}</b><small>${i.d}</small></span>${i.ok||!i.go?'':`<button class="btn small${i.x?' sec':''}" onclick="closeSheet();${i.go}">Faire</button>`}</div>`;
-  sheet(`<h2>${role==='passenger'?'🧍 Pour trouver un trajet':'🚗 Pour trouver des passagers'}</h2>
+  const row=i=>`<div class="todo ${i.ok?'done':''}"><span class="ic">${i.ok?'✅':i.ic}</span><span class="tx"><b>${i.t}</b><small>${i.d}</small></span>${i.ok?'':i.bb?i.bb:!i.go?'':`<button class="btn small${i.x?' sec':''}" onclick="closeSheet();${i.go}">Faire</button>`}</div>`;
+  sheet(`<h2>${role==='passenger'?'🧍 Pour trouver un trajet':role==='both'?'🚗🧍 Pour trouver des passagers et des trajets':'🚗 Pour trouver des passagers'}</h2>
     <div class="hint">${done}/${items.length} étapes essentielles faites</div><div class="bar"><i style="width:${Math.round(done/items.length*100)}%"></i></div>
     <h3 style="margin:14px 0 2px">⭐ L'essentiel</h3>${items.map(row).join('')}
     ${X.length?`<h3 style="margin:16px 0 2px">➕ En plus <small style="font-weight:400;color:var(--m)">(facultatif)</small></h3>${X.map(row).join('')}`:''}
@@ -3505,7 +3536,7 @@ async function loadProgress(){
   const items = (await checklistItems(myRole())).filter(i=>!i.x); const done=items.filter(i=>i.ok).length, pct=Math.round(done/items.length*100);
   if(pct===100){ el.innerHTML=''; return; }
   el.innerHTML=`<div class="card"><h3>Ton profil est complété à ${pct} %</h3><div class="bar"><i style="width:${pct}%"></i></div>
-    <div class="hint">Plus ton profil est complet, plus tu trouveras ${myRole()==='passenger'?'facilement un trajet':'de passagers'}.</div>
+    <div class="hint">Plus ton profil est complet, plus tu trouveras ${myRole()==='passenger'?'facilement un trajet':myRole()==='both'?'facilement des passagers et des trajets':'de passagers'}.</div>
     <button class="btn small" onclick="openChecklist()">Voir ce qu'il reste (${items.length-done})</button></div>`;
 }
 

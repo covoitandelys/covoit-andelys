@@ -56,6 +56,7 @@ nav button span{display:block;font-size:22px}nav button.on{color:var(--g)}
 .dv{position:fixed;inset:0;background:#111;z-index:40;display:none;flex-direction:column;color:#fff}.dvh{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;gap:8px}.dvb{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center}.dvb img,.dvb canvas{max-width:100%;background:#fff;margin:0 auto 8px;display:block}.dvb.z img,.dvb.z canvas{max-width:none;width:220%}
 .bg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:flex-end;justify-content:center;z-index:10}
 .map{position:relative;z-index:0;border-radius:14px;overflow:hidden;margin-top:10px;border:1px solid var(--b)}
+.btn.dirty{background:#ea580c}
 .sheet{background:#fff;width:100%;max-width:480px;border-radius:22px 22px 0 0;padding:18px;max-height:88vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.bg{overscroll-behavior:contain}.sheet h2{margin:0 0 6px}
 .toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;display:none;z-index:20;max-width:90%;text-align:center}
 .ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}.ptile{position:relative;border:1px solid var(--b);background:#fff;border-radius:16px;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;cursor:pointer;line-height:1.25;color:var(--t)}.ptile i{display:block;font-style:normal;font-size:22px;margin-bottom:2px}.ptile small{display:block;font-weight:400;color:var(--m);font-size:12px}.ptile b{position:absolute;top:6px;right:8px;background:#dc2626;color:#fff;border-radius:99px;padding:0 7px;font-size:12px}.ptile b:empty{display:none}.pttl{margin:16px 4px 6px;font-size:13px;font-weight:800;color:var(--m);text-transform:uppercase;letter-spacing:.04em}.pulse{animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.06)}}.shine{position:relative;overflow:hidden}.shine::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 3.5s ease-in-out infinite}@keyframes shine{0%,60%{left:-60%}100%{left:130%}}.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--b);background:#fff;border-radius:99px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}.chip.on{background:var(--g);color:#fff;border-color:var(--g)}
@@ -340,7 +341,7 @@ function lockBg(){ if(_bgY!==null) return; _bgY=window.scrollY||0; const b=docum
 function unlockBg(){ if(_bgY===null) return; const y=_bgY; _bgY=null; const b=document.body.style; b.position=''; b.top=''; b.left=''; b.right=''; b.width=''; window.scrollTo(0,y); }
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html; $('#sheet').scrollTop=0; $('#bg').style.display='flex'; lockBg(); }
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-22d'; let _vChk=0;
+const APP_V='2026-12-22e'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -1737,16 +1738,21 @@ async function saveName(){const fn=$('#pfn').value.trim();if(!fn)return;
   if(error)return toast(errMsg(error));
   if(hasCar){ const r2=await sb.from('driver_private').upsert({user_id:user.id,car_plate:plate}); if(r2.error)return toast(errMsg(r2.error)); window._myPlate=plate||''; }
   const sx=$('#psex')?.value||null; if(!me?.sex && sx){ const r3=await sb.from('profile_private').upsert({id:user.id,sex:sx,updated_at:new Date().toISOString()}); if(r3.error)return toast(errMsg(r3.error)); me.sex=sx; }
-  Object.assign(me,{first_name:fn,paypal_me:pp,accepts_cash:cash,car_model,car_color,bio,fuel_type,car_size});if($('#ppp'))$('#ppp').value=pp||'';if($('#pcp'))$('#pcp').value=plate||'';toast('Profil enregistré');}
+  Object.assign(me,{first_name:fn,paypal_me:pp,accepts_cash:cash,car_model,car_color,bio,fuel_type,car_size});toast('Enregistré ✅'); reprof();}
+// Après un enregistrement : le Profil se redessine tout de suite (résumés, compteur, liste), au même endroit, sections ouvertes gardées
+function reprof(){ const y=window.scrollY; try{ render(); }catch(_){} requestAnimationFrame(()=>window.scrollTo(0,y)); setTimeout(()=>window.scrollTo(0,y),60); clRefresh(); }
+// Modification pas encore enregistrée : le bouton « Enregistrer » de la section le signale
+function psecDirty(el){ const d=el&&el.closest&&el.closest('details.psec'); if(!d||d.id==='sec-notif'||d.id==='sec-verif') return; const b=[...d.querySelectorAll('button')].find(x=>/saveName\(\)/.test(x.getAttribute('onclick')||'')); if(b&&!b.classList.contains('dirty')){ b.classList.add('dirty'); b.textContent='💾 Enregistrer les modifications'; } }
+document.addEventListener('input',e=>psecDirty(e.target),true); document.addEventListener('change',e=>psecDirty(e.target),true);
 function resizeImage(file, size=320){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const s=Math.min(img.width,img.height);c.width=c.height=size;
   c.getContext('2d').drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,size,size);c.toBlob(b=>b?res(b):rej(new Error('Image illisible')),'image/jpeg',0.85);URL.revokeObjectURL(img.src);};
   img.onerror=()=>rej(new Error('Image illisible'));img.src=URL.createObjectURL(file);});}
 async function uploadAvatar(file){ try{ toast('Envoi de la photo…'); const blob=await resizeImage(file); const path=`${user.id}/avatar.jpg`;
   const up=await sb.storage.from('avatars').upload(path,blob,{upsert:true,contentType:'image/jpeg'}); if(up.error) throw up.error;
   const url=sb.storage.from('avatars').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
-  const {error}=await sb.from('profiles').update({avatar_url:url}).eq('id',user.id); if(error) throw error; me.avatar_url=url; toast('Photo enregistrée ✅'); render(); }
+  const {error}=await sb.from('profiles').update({avatar_url:url}).eq('id',user.id); if(error) throw error; me.avatar_url=url; toast('Photo enregistrée ✅'); reprof(); }
   catch(e){ toast(e.message||'Erreur photo'); } }
-async function removeAvatar(){ await sb.storage.from('avatars').remove([`${user.id}/avatar.jpg`]); await sb.from('profiles').update({avatar_url:null}).eq('id',user.id); me.avatar_url=null; toast('Photo retirée'); render(); }
+async function removeAvatar(){ await sb.storage.from('avatars').remove([`${user.id}/avatar.jpg`]); await sb.from('profiles').update({avatar_url:null}).eq('id',user.id); me.avatar_url=null; toast('Photo retirée'); reprof(); }
 const fdate = d => d ? new Date(d+(String(d).length===10?'T12:00':'')).toLocaleDateString('fr-FR') : '';
 const daysTo = d => d ? Math.ceil((new Date(d+'T23:59')-Date.now())/864e5) : 1e9;
 const VKEYS=['id','permis','assurance'], VLAB={id:'Identité',permis:'Permis',assurance:'Assurance'};
@@ -2528,7 +2534,7 @@ function colorPick(id,val){ val=(val||'').trim(); const all=[...CCOL,...CCOL2], 
   const ch=c=>`<button type="button" class="chip${known===c?' on':''}" onclick="colSet('${id}',this,'${c}')">${c}</button>`;
   return `<input type="hidden" id="${id}" value="${esc(known||val)}"><div class="chips" id="${id}c" style="margin-top:4px">${CCOL.map(ch).join('')}<button type="button" class="chip" id="${id}m" style="${more?'display:none':''}" onclick="this.style.display='none';$('#${id}c2').style.display='contents'">Plus de couleurs…</button><span id="${id}c2" style="display:${more?'contents':'none'}">${CCOL2.map(ch).join('')}<button type="button" class="chip${other?' on':''}" onclick="colSet('${id}',this,null)">Autre…</button></span></div>
     <input id="${id}x" maxlength="20" placeholder="Écris la couleur (ex : Bordeaux)" value="${other?esc(val):''}" style="margin-top:6px;${other?'':'display:none'}" oninput="$('#${id}').value=this.value.trim()">`; }
-function colSet(id,b,c){ $('#'+id+'c').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b&&x.id!==id+'m')); const x=$('#'+id+'x');
+function colSet(id,b,c){ psecDirty(b); $('#'+id+'c').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b&&x.id!==id+'m')); const x=$('#'+id+'x');
   if(c===null){ x.style.display=''; x.focus(); $('#'+id).value=x.value.trim(); } else { x.style.display='none'; $('#'+id).value=c; } }
 const IOS_STEPS='<ol style="margin:6px 0 0 18px;padding:0"><li>Touche les <b>3 points ⋯</b> en bas à droite, puis <b>Partager</b>. Sur un iPhone plus ancien, le bouton <b>Partager</b> ⬆️ est directement en bas.</li><li>Choisis <b>« Sur l\'écran d\'accueil »</b>, puis <b>Ajouter</b></li><li>Ouvre l\'appli depuis la nouvelle icône et active les notifications</li></ol>';
 async function pushState(){
@@ -2549,7 +2555,7 @@ async function enablePush(){
     const reg = swReg || await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(VAPID_PUBLIC)});
     const j = sub.toJSON(); const {error}=await sb.rpc('save_push_sub',{p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth});
-    if(error) throw error; toast('Notifications activées 🔔'); pushState();
+    if(error) throw error; toast('Notifications activées 🔔'); pushState(); if(tab==='profile') reprof(); else clRefresh();
   }catch(e){ toast('Impossible d\'activer : '+(e.message||e)); }
 }
 // À chaque ouverture : renvoie l'abonnement actuel au serveur (il peut changer après une mise à jour du téléphone ou de Chrome)
@@ -2641,11 +2647,11 @@ async function saveAlert(btn){ btn.disabled=true;
   const E=window._aled; if(E){ window._aled=null;
     const {error}=await sb.rpc(E.adm?'admin_update_alert':'update_my_alert',{p_id:E.id,p_from:f,p_to:t,p_slot:alSlot(),p_date:mode==='date'?$('#alja').value:null,p_days:mode==='days'?days:null,p_time:$('#alh').value||null});
     if(error){ window._aled=E; btn.disabled=false; return toast(errMsg(error)); }
-    closeSheet(); toast(E.adm?'Alerte corrigée ✅ Le membre est prévenu':'Alerte modifiée ✅');
+    closeSheet(); toast(E.adm?'Alerte corrigée ✅ Le membre est prévenu':'Alerte modifiée ✅'); if(!E.adm) clRefresh();
     if(E.adm){ if(E.from==='hist') openHistory(E.uid,E.name); else if(typeof loadDemand2==='function') loadDemand2(); } else if(tab==='profile') loadAlerts(); return; }
   const {error}=await sb.from('trip_alerts').insert({from_place:f||null,to_place:t||null,slot:alSlot(),
     alert_date:mode==='date'?$('#alja').value:null, alert_days:mode==='days'?days:null, alert_time:alTime()});
-  if(error){btn.disabled=false;return toast(errMsg(error));} drDel(ALK); if(tab==='profile') loadAlerts();
+  if(error){btn.disabled=false;return toast(errMsg(error));} drDel(ALK); if(tab==='profile') reprof(); else clRefresh();
   const qd=whenText(mode==='date'?$('#alja').value:null,mode==='days'?days:null,alTime(),alSlot())||'';
   setTimeout(nudgeLoad,600);
   sheet(`<h2>🔔 Alerte créée !</h2><div class="note">Tu seras prévenu dès qu'un trajet <b>${esc(f)} → ${esc(t)}</b> est publié.</div>${notifAskHtml('alerte')?`<div style="margin-top:8px">${notifAskHtml('alerte')}</div>`:''}
@@ -2678,7 +2684,7 @@ async function loadAlerts(){ const el=$('#alerts'); if(!el) return;
 async function keepAlerts(){ const {data,error}=await sb.rpc('alert_keep'); tab='profile'; render(); if(error) return toast(errMsg(error));
   if(data>0) return toast(`👍 C'est noté : ${data>1?'tes alertes sont gardées':'ton alerte est gardée'}. On te reposera la question dans 30 jours.`);
   toast('Ton alerte a déjà été supprimée : recrée-la en 1 clic 👇'); setTimeout(()=>openAlert(),300); }
-async function delAlert(id){ await sb.from('trip_alerts').delete().eq('id',id); loadAlerts(); }
+async function delAlert(id){ await sb.from('trip_alerts').delete().eq('id',id); if(tab==='profile') reprof(); else { loadAlerts(); clRefresh(); } }
 
 /* ======== Avis ======== */
 function openReview(bid, name){

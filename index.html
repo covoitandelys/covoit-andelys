@@ -344,7 +344,7 @@ function lockBg(){ if(_bgY!==null) return; _bgY=window.scrollY||0; const b=docum
 function unlockBg(){ if(_bgY===null) return; const y=_bgY; _bgY=null; const b=document.body.style; b.position=''; b.top=''; b.left=''; b.right=''; b.width=''; window.scrollTo(0,y); }
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html; $('#sheet').scrollTop=0; $('#bg').style.display='flex'; lockBg(); }
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-27a'; let _vChk=0;
+const APP_V='2026-12-27b'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -2151,7 +2151,10 @@ function igCaption(t){ let L=String(t||'').replace(/Touchez son lien et publiez-
   const foot=`\n\n👉 Inscription gratuite : lien dans la bio\n🔁 Partagez autour de vous, quelqu'un fait peut-être l'un de ces trajets !\n\nL'équipe Covoit' Andelys\n${IG_TAGS}`;
   const build=(x,cut)=>{ const y=[...x]; if(cut){ const k=y.map(isIt).lastIndexOf(true); y.splice(k+1,0,"… et d'autres dans l'appli"); } return y.join('\n').replace(/\n{3,}/g,'\n\n').trim()+foot; };
   let out=build(L,false), cut=false;
-  while(out.length>2200){ const k=L.map(isIt).lastIndexOf(true); if(k<0) break; L.splice(k,1); cut=true; out=build(L,true); }
+  // trop long : on retire une ligne à la fois dans le groupe le plus fourni, pour garder trajets ET demandes
+  while(out.length>2200){ const I=L.map((l,i)=>isIt(l)?i:-1).filter(i=>i>=0); if(!I.length) break;
+    const T=I.filter(i=>/^\s*🚗/.test(L[i])), N=I.filter(i=>/^\s*🙋/.test(L[i])), G=T.length&&N.length?(T.length>=N.length?T:N):I;
+    L.splice(G[G.length-1],1); cut=true; out=build(L,true); }
   return out; }
 const CM={
   sun:["💚 Derrière chaque demande, il y a un voisin : quelqu'un qui doit aller travailler, à un rendez-vous médical ou prendre son train, et qui n'a pas toujours de solution.\n\nCovoit' Andelys, c'est vous qui le faites vivre : plus on est nombreux, plus il y a de trajets, et plus personne ne reste sur le bord de la route 🚗\n\nUn partage ne prend que 2 secondes, et il peut changer la semaine de quelqu'un. Merci à tous 🙏", "🤝 Une nouvelle semaine commence, et certains de nos voisins ne savent pas encore comment ils vont se déplacer.\n\nSi vous faites l'un de ces trajets, une place libre dans votre voiture peut tout changer pour eux.\n\nEt si vous ne conduisez pas, un partage suffit parfois à trouver le bon conducteur 💚", "🚗 Ici, pas de grande entreprise derrière : juste des gens des Andelys et des alentours qui s'entraident pour leurs trajets du quotidien.\n\nChaque partage fait connaître l'appli à un voisin de plus, et chaque voisin de plus, c'est un trajet de plus.\n\nMerci de faire tourner 🙏", "💚 Un trajet partagé, c'est un voisin qui arrive à l'heure au travail, des frais d'essence divisés et une voiture de moins sur la route.\n\nVous connaissez quelqu'un qui fait l'un de ces trajets ? Identifiez-le en commentaire ou partagez-lui ce post 🙏"],

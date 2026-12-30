@@ -344,7 +344,7 @@ function lockBg(){ if(_bgY!==null) return; _bgY=window.scrollY||0; const b=docum
 function unlockBg(){ if(_bgY===null) return; const y=_bgY; _bgY=null; const b=document.body.style; b.position=''; b.top=''; b.left=''; b.right=''; b.width=''; window.scrollTo(0,y); }
 function sheet(html){ if($('#bg').style.display!=='flex' && $('#adm')?.style.display==='block') navPush(); $('#sheet').innerHTML=html; $('#sheet').scrollTop=0; $('#bg').style.display='flex'; lockBg(); }
 // Mise à jour automatique : au retour dans l'appli, recharge si une nouvelle version est en ligne (jamais pendant une saisie ou une fenêtre ouverte)
-const APP_V='2026-12-29a'; let _vChk=0;
+const APP_V='2026-12-30a'; let _vChk=0;
 async function checkUpdate(){ if(!/^https?:/.test(location.protocol)||Date.now()-_vChk<3e5) return; _vChk=Date.now();
   try{ const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}); if(!r.ok) return; const m=/const APP_V='([^']+)'/.exec(await r.text());
     if(!m||m[1]===APP_V) return; const busy=$('#bg').style.display==='flex'||$('#adm')?.style.display==='block'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'');
@@ -439,6 +439,7 @@ function goTo(g){ if(g==='bug') return openBug();
   if(g==='admin'){ if(me?.is_admin){ openAdmin._tab='msg'; return openAdmin(); } return; }
   if(g==='todo'){ if(me?.is_admin){ openAdmin._tab='home'; return openAdmin(); } return; }
   if(g==='garder') return keepAlerts();
+  if(g==='partager') return shareMyAlert();
   if(g==='installer') return installApp();
   if(g==='paiement') return goProf('sec-pay','sec-pay');
   if(g==='mestrajets'){ mode='driver'; try{localStorage.setItem('covoit_mode','driver')}catch(e){} return go('mine'); }
@@ -624,12 +625,18 @@ async function bcReads(id){ const r=BCL.find(x=>x.id===id); sheet('<h2>👁 Qui 
     <button class="btn sec" onclick="closeSheet()">Fermer</button>`); }
 function bcRelance(){ mailSel.clear(); (window._bcNo||[]).forEach(uid=>{ const u=(openAdmin._data||[]).find(x=>x.uid===uid); if(u?.email) mailSel.add(u.email); });
   bcastForm('tchat'); window._bcLab='🔁 Relance des non-lus'; const t=$('#bcm'); if(t&&window._bcBody){ t.value=window._bcBody; growBox(t); bcPrev('tchat'); } }
-function qrToggle(){ const el=$('#qrl'); if(!el) return; if(el.style.display!=='none'){ el.style.display='none'; return; }
-  el.innerHTML=QR.map((q,i)=>`<button class="btn sec small" style="width:100%;text-align:left;margin:4px 0" onclick="qrUse(${i})">${q[0]}</button>`).join(''); el.style.display='block'; }
-function qrUse(i){ const nm=window._qrName||''; const t=$('#atx'); if(!t) return;
-  const SIG='\n\nL\'équipe Covoit\' Andelys'; let txt=QR[i][1](nm), cur=t.value.trim(); if($('#qrl')) $('#qrl').style.display='none';
-  if(cur){ txt=txt.replace(/^Bonjour[^\n]*\n\n/,''); cur=cur.replace(/\s*L'équipe Covoit' Andelys\s*$/,''); t.value=cur+'\n\n'+txt+SIG; growBox(t); t.focus(); t.scrollTop=1e6; toast('Ajouté à ton message ✅'); return; }
-  t.value=txt+SIG; growBox(t); t.focus(); t.setSelectionRange(0,0); t.scrollTop=0; }
+function qrToggle(){ const el=$('#qrl'); if(!el) return; if(el.style.display!=='none'){ el.style.display='none'; return; } qrDraw(); el.style.display='block'; }
+function qrDraw(){ const el=$('#qrl'); if(!el) return; const t=$('#atx'), v=t?t.value:'', S=window._qrSel||(window._qrSel={});
+  Object.keys(S).forEach(k=>{ if(!v.includes(S[k])) delete S[k]; });
+  el.innerHTML=`<div class="hint" style="margin:4px 0">Touche une ou plusieurs réponses : elles s'ajoutent au message. Touche à nouveau pour en retirer une.</div>`+QR.map((q,i)=>`<button class="btn sec small" style="width:100%;text-align:left;margin:4px 0;${S[i]?'background:#d1fae5;border-color:#10b981;font-weight:800':''}" onclick="qrUse(${i})">${S[i]?'✓ ':''}${q[0]}</button>`).join('')+`<button class="btn small" style="width:100%;margin:6px 0 2px" onclick="$('#qrl').style.display='none';$('#atx').focus()">OK, terminé</button>`; }
+function qrUse(i){ const nm=window._qrName||''; const t=$('#atx'); if(!t) return; const S=window._qrSel||(window._qrSel={});
+  const SIG='\n\nL\'équipe Covoit\' Andelys', SIGR=/\s*L'équipe Covoit' Andelys\s*$/;
+  if(S[i]&&t.value.includes(S[i])){ let v=t.value.replace(SIGR,''); const b=S[i]; delete S[i];
+    v=v.includes('\n\n'+b)?v.replace('\n\n'+b,''):v.replace(b,'');
+    const rest=v.replace(/^Bonjour[^\n]*\s*/,'').trim(); t.value=rest?v.trim()+SIG:''; growBox(t); qrDraw(); toast('Retiré du message'); return; }
+  let txt=QR[i][1](nm), cur=t.value.trim(); const body=txt.replace(/^Bonjour[^\n]*\n\n/,'');
+  if(cur){ cur=cur.replace(SIGR,''); t.value=cur+'\n\n'+body+SIG; S[i]=body; growBox(t); t.scrollTop=1e6; qrDraw(); toast('Ajouté à ton message ✅'); return; }
+  t.value=txt+SIG; S[i]=body; growBox(t); t.scrollTop=0; qrDraw(); }
 // Tchat admin : les boutons de lien n'ouvrent rien, ils montrent où ils mèneront le membre
 document.addEventListener('click',e=>{ const a=e.target.closest&&e.target.closest('#amsgs a.lkb'); if(!a) return; e.preventDefault(); e.stopPropagation(); toast('👉 Ce bouton emmènera '+(window._qrName||'le membre')+' vers : '+a.textContent.trim()); },true);
 
@@ -1387,6 +1394,13 @@ async function shareTrip(id){ const t=await getTrip(id); if(!t) return toast('Tr
   const dd=d.toLocaleDateString('fr-FR',{weekday:'long'})+' '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'), pl=`${left} place${left>1?'s':''} à ${eur(t.price)}`;
   const sms=mine?`Salut 👋 Je fais 🚗 ${t.from_place} → ${t.to_place} ${dd} à ${hh}, il me reste ${pl} 💶 Ça t'intéresse ? 👉 ${url}`:`Salut 👋 Il y a un covoiturage 🚗 ${t.from_place} → ${t.to_place} ${dd} à ${hh}, ${pl} 💶 Ça peut t'intéresser ? 👉 ${url}`;
   return shareWithImage({sms,k:'trip',me:mine?1:0,de:t.from_place,vers:t.to_place+(t.arrival_point?' · '+t.arrival_point.slice(0,30):''),l1:dateTxt(d).replace(/^./,m=>m.toUpperCase())+' à '+hm(d),l2:`${left} place${left>1?'s':''} · ${eur(t.price)} la place`}, txt, url); }
+async function shareMyAlert(){ const {data}=await sb.from('trip_alerts').select('*').order('created_at'); const td=today();
+  const L=(data||[]).filter(a=>a.from_place&&a.to_place&&(!a.alert_date||a.alert_date>=td));
+  const sh=a=>shareNeed(a.from_place,a.to_place,whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'',a.alert_date||'',(a.alert_days||[]).join(','),(a.alert_time||'').slice(0,5),a.slot||'',a.urgent&&a.alert_date&&a.alert_date<=ymdL(Date.now()+864e5)?1:0);
+  if(!L.length){ toast('Tu n\'as pas de demande en cours : crée une alerte 🔔'); tab='profile'; render(); return setTimeout(()=>openAlert(),300); }
+  if(L.length===1) return sh(L[0]); window._shL=L;
+  sheet(`<h2>📤 Quelle demande partager ?</h2>${L.map((a,i)=>`<button class="btn sec" style="text-align:left" onclick="closeSheet();shareNeed.apply(null,window._shA(${i}))"><b>${esc(a.from_place)} → ${esc(a.to_place)}</b><br><small>${esc(whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'')}</small></button>`).join('')}<button class="btn sec" onclick="closeSheet()">Fermer</button>`);
+  window._shA=i=>{ const a=window._shL[i]; return [a.from_place,a.to_place,whenText(a.alert_date,a.alert_days,a.alert_time,a.slot)||'',a.alert_date||'',(a.alert_days||[]).join(','),(a.alert_time||'').slice(0,5),a.slot||'',a.urgent&&a.alert_date&&a.alert_date<=ymdL(Date.now()+864e5)?1:0]; }; }
 function shareNeed(de,vers,quand,j,js,h,c,u){ const url=demUrl({de,vers,j:j||'',js:(js||'').split(',').map(Number).filter(Boolean),h:(h||'').slice(0,5),c:c||'tous',n:1,u:u?1:0}).replace('s=a','s=m');
   const txt=u?`🙏 Coup de main recherché ! Je dois aller ${frDe(de)} ${frA(vers)} ${quand} et je n'ai trouvé personne. Vous faites ce trajet ? Proposez-le en 1 minute sur Covoit' Andelys, c'est gratuit, on partage juste les frais 🚗\n🔁 Pas de voiture ? Partagez à vos amis, voisins, collègues… Merci ! 👇`
     :`🙏 J'ai besoin de vous ! Je cherche quelqu'un qui fait ${de} → ${vers}${quand?' ('+quand+')':''}. Vous faites déjà ce trajet ? Publiez-le en 1 minute sur Covoit' Andelys : je serai prévenu(e) tout de suite et on partage les frais.\n🔁 Pas de voiture ? Partagez dans vos groupes, à vos amis, voisins, collègues… Quelqu'un fait peut-être ce trajet. Merci ! 👇`;
@@ -1884,7 +1898,13 @@ function admMore(open){ const r=$('#admt2'); if(!r) return; r.style.display=(ope
 function admBadges(){ const c=openAdmin._cnt||{}, B={...c,trips:c.dem,dem:c.match}; let more=0;
   ADM_TABS.forEach(([k])=>{ const n=B[k]||0, el=$('#admn-'+k); if(el){ el.textContent=n||''; el.style.display=n?'inline-block':'none'; } if(!ADM_MAIN.includes(k)) more+=n; });
   const m=$('#admn-more'); if(m){ m.textContent=more||''; m.style.display=more?'inline-block':'none'; } }
-function admTab(k){ openAdmin._tab=k; admMore(!ADM_MAIN.includes(k)); setTimeout(()=>{ updateSelBar(); if(k==='com') drawComList(); if(k==='auto') loadSwitches(); },0); document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
+function admBackShow(label){ let b=$('#admbk'); if(!b){ b=document.createElement('button'); b.id='admbk'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:76px;z-index:70;background:#111827;color:#fff;border:0;border-radius:999px;padding:11px 18px;font:inherit;font-weight:800;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis'; b.onclick=()=>admBack(); document.body.appendChild(b); } b.textContent='← Retour '+label; b.style.display=''; }
+function admBackHide(){ const b=$('#admbk'); if(b) b.style.display='none'; window._admBk=null; }
+function admBack(){ const k=window._admBk; admBackHide(); if(!k) return; if(k.fn) return k.fn(); window._admGoing=1; admTab(k.tab); window._admGoing=0; setTimeout(()=>{ const c=$('#adm .admc'); if(c) c.scrollTop=k.scroll; },60); }
+function admGo(t,label){ const c=$('#adm .admc'); window._admBk={tab:openAdmin._tab,scroll:c?c.scrollTop:0}; window._admGoing=1; admTab(t); window._admGoing=0; admBackShow(label||'à À traiter'); }
+function admJump(id,label){ const c=$('#adm .admc'), e=document.getElementById(id); if(!c||!e) return; window._admBk={tab:openAdmin._tab,scroll:c.scrollTop}; const d=e.closest('details'); if(d) d.open=true; e.scrollIntoView({behavior:'smooth',block:'start'}); admBackShow(label); }
+function admGoFiche(uid,name,t,after){ closeSheet(); window._admGoing=1; admTab(t); window._admGoing=0; window._admBk={fn:()=>openHistory(uid,name)}; admBackShow('à la fiche de '+(name||'').split(' ')[0]); if(after) setTimeout(after,700); }
+function admTab(k){ openAdmin._tab=k; if(!window._admGoing) admBackHide(); admMore(!ADM_MAIN.includes(k)); setTimeout(()=>{ updateSelBar(); if(k==='com') drawComList(); if(k==='auto') loadSwitches(); },0); document.querySelectorAll('#adm section').forEach(x=>x.style.display=x.dataset.t===k?'block':'none');
   document.querySelectorAll('#adm .admt button').forEach(b=>b.classList.toggle('on',b.dataset.t===k)); $('#admmore')?.classList.toggle('on',!ADM_MAIN.includes(k)); const c=$('#adm .admc'); if(c) c.scrollTop=0; }
 const SWITCHES=[['ping_drivers','🙋 Prévenir les conducteurs','Quand quelqu\'un cherche un trajet qu\'ils ont déjà fait : 1 message par semaine au maximum, les demandes suivantes regroupées vers 18 h. Pause de 30 jours si le conducteur en ignore 3 de suite.'],
   ['ping_searchers','🔔 Prévenir ceux qui ont cherché','Quand un trajet qu\'ils ont cherché ces 14 derniers jours est publié.'],
@@ -1911,25 +1931,25 @@ function todoHtml(){ const T=openAdmin._td; if(!T) return openAdmin._tdErr?`<div
   const b=(lab,js,sec)=>`<button class="btn small${sec?' sec':''}" style="width:auto;margin:0" onclick="${js}">${lab}</button>`;
   const done=(k,uid,ref)=>b('✔️ Traité',`todoMark('${k}','${uid}','${jsq(ref||'')}',this)`,1);
   const nm=x=>esc(x.p||'?'), tq=x=>jsq(x.p||'');
-  { const HO=(openAdmin._help||[]).filter(h=>h.ouvert); if(HO.length) L.push(row(`🙏 <b>${HO.length>1?HO.length+' coups de main':'1 coup de main'} en cours</b> : ${HO.map(h=>esc(h.de+' → '+h.vers+' '+(h.quand||''))).join(', ')}`,b('🙏 Voir',"admTab('nt')"))); }
+  { const HO=(openAdmin._help||[]).filter(h=>h.ouvert); if(HO.length) L.push(row(`🙏 <b>${HO.length>1?HO.length+' coups de main':'1 coup de main'} en cours</b> : ${HO.map(h=>esc(h.de+' → '+h.vers+' '+(h.quand||''))).join(', ')}`,b('🙏 Voir',"admGo('nt')"))); }
   (T.rep||[]).forEach(x=>L.push(row(`💬 <b>${x.tester?'🌟 ':''}${nm(x)}</b> attend une réponse`,b('💬 Répondre',`openAdmThread('${x.uid}','${tq(x)}','')`)+done('rep',x.uid))));
-  if(T.badges) L.push(row(`🪪 <b>${T.badges}</b> demande${T.badges>1?'s':''} de badge à vérifier`,b('🪪 Vérifier',"admTab('badges')")));
-  if(T.attente) L.push(row(`⏳ <b>${T.attente}</b> réservation${T.attente>1?'s':''} sans réponse du conducteur depuis plus de 12 h`,b('⏳ Voir',"admTab('dem')")));
+  if(T.badges) L.push(row(`🪪 <b>${T.badges}</b> demande${T.badges>1?'s':''} de badge à vérifier`,b('🪪 Vérifier',"admGo('badges')")));
+  if(T.attente) L.push(row(`⏳ <b>${T.attente}</b> réservation${T.attente>1?'s':''} sans réponse du conducteur depuis plus de 12 h`,b('⏳ Voir',"admGo('dem')")));
   (T.rech||[]).forEach(x=>{ const msg=`Salut ${(x.p||'').split(' ')[0]} 👋\n\nTu as cherché ${x.de} → ${x.vers} : pas encore de trajet pour l'instant.\n\n🔔 Crée une alerte en 1 clic : tu seras prévenu(e) dès qu'un conducteur le propose.\nhttps://covoit-andelys.fr/?go=alerte&de=${encodeURIComponent(x.de)}&vers=${encodeURIComponent(x.vers)}\n\nL'équipe Covoit' Andelys`;
     L.push(row(`🔎 <b>${nm(x)}</b> cherche ${esc(x.de)} → ${esc(x.vers)} sans trouver`,b('💬 Lui écrire',`openAdmThread('${x.uid}','${tq(x)}','',${esc(JSON.stringify(msg))})`)+done('rech',x.uid,x.de+'|'+x.vers))); });
-  (T.rel||[]).forEach(x=>L.push(row(`🔔 <b>${nm(x)}</b> : un trajet correspond à son alerte`,b('🔔 Relancer',"admTab('dem')")+done('rel',x.uid))));
+  (T.rel||[]).forEach(x=>L.push(row(`🔔 <b>${nm(x)}</b> : un trajet correspond à son alerte`,b('🔔 Relancer',"admGo('dem')")+done('rel',x.uid))));
   (T.tinv||[]).forEach(x=>L.push(row(`🌟 <b>${nm(x)}</b> : invitation testeur sans réponse`,b('💬 Lui écrire',`openAdmThread('${x.uid}','${tq(x)}','')`)+done('tinv',x.uid))));
   (T.ttest||[]).forEach(x=>L.push(row(`🧪 <b>${nm(x)}</b> : test demandé sans retour`,b('💬 Lui écrire',`openAdmThread('${x.uid}','${tq(x)}','')`)+done('ttest',x.uid))));
   (T.neufs||[]).filter(x=>nameOdd(x.p)).forEach(x=>L.push(row(`⚠️ <b>Prénom à vérifier</b> : « ${nm(x)} »`,b('💬 Lui écrire',`openAdmThread('${x.uid}','${tq(x)}','',${esc(JSON.stringify(oddMsg(x.p)))})`)+b('✏️ Corriger',`admEditProfile('${x.uid}','${tq(x)}')`,1))));
   { const vu=+PREF('neufs_vu')||0, jn=x=>{ if(x.at) return new Date(x.at).getTime(); const u=(openAdmin._data||[]).find(y=>y.uid===x.uid); return u?new Date(u.joined).getTime():0; }, NF=(T.neufs||[]).filter(x=>jn(x)>vu);
-    if(NF.length) L.push(row(`🆕 <b>${NF.length>1?NF.length+' nouveaux inscrits':'1 nouvel inscrit'}</b> (24 h) : ${NF.map(x=>(ROLEI[ROLES[x.uid]]?ROLEI[ROLES[x.uid]]+' ':'')+nm(x)).join(', ')}`,b('👥 Voir',"admTab('members')",1)+b('✔️ Vu',"setPref({neufs_vu:Date.now()});drawTodo();toast('✔️ Vu')",1))); }
+    if(NF.length) L.push(row(`🆕 <b>${NF.length>1?NF.length+' nouveaux inscrits':'1 nouvel inscrit'}</b> (24 h) : ${NF.map(x=>(ROLEI[ROLES[x.uid]]?ROLEI[ROLES[x.uid]]+' ':'')+nm(x)).join(', ')}`,b('👥 Voir',"admGo('members')",1)+b('✔️ Vu',"setPref({neufs_vu:Date.now()});drawTodo();toast('✔️ Vu')",1))); }
   return L.length?`<div class="hint" style="margin:0 0 6px">☀️ <b>Comme dans le résumé de 8 h</b> : touche ✔️ Traité (ou ✔️ Vu) quand c'est réglé.</div>`+L.join(''):''; }
 function drawTodo(){ const el=$('#atodo'); if(!el) return; const c=openAdmin._cnt||{}; const MB=todoHtml();
   const L=[['badges',c.badges,'demande de badge à vérifier','demandes de badge à vérifier'],['trips',c.dem,'demande de réservation sans réponse du conducteur','demandes de réservation sans réponse du conducteur'],['rep',c.rep,'signalement à traiter','signalements à traiter'],['pay',c.pay,'paiement par carte à décider','paiements par carte à décider'],['match',c.match,'alerte de membre avec un trajet qui correspond','alertes de membres avec un trajet qui correspond'],['part',c.part,'demande de partenariat à traiter','demandes de partenariat à traiter'],['unc',UNCONF.size,'compte avec e-mail non confirmé','comptes avec e-mail non confirmé'],['nt',c.nt,'trajet demandé sans conducteur : membre à contacter','trajets demandés sans conducteur : membres à contacter']].filter(x=>x[1]);
-  const PR=(openAdmin._prem||[]).map(m=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admTab('part');partContact(${m.id})"><span>🔔 <b>Partenaire : ${esc(m.name)}</b>${m.note?` <small style="color:var(--m)">· ${esc(m.note.slice(0,80))}</small>`:''}</span><span>›</span></button>`).join('');
+  const PR=(openAdmin._prem||[]).map(m=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="admGo('part');partContact(${m.id})"><span>🔔 <b>Partenaire : ${esc(m.name)}</b>${m.note?` <small style="color:var(--m)">· ${esc(m.note.slice(0,80))}</small>`:''}</span><span>›</span></button>`).join('');
   const R=(openAdmin._rem||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="if(event.target.closest('.rmb')) return; openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>🔔 <b>Relancer ${esc(r.prenom||'?')}</b>${r.note?` <small style="color:var(--m)">· ${esc(r.note)}</small>`:''}<br><span class="rmb" style="display:inline-flex;gap:6px;margin-top:6px"><span class="chip" style="cursor:pointer" onclick="remDone('${r.uid}',null,this)">✓ Fait</span><span class="chip" style="cursor:pointer" onclick="remDone('${r.uid}',1,this)">⏰ Demain</span></span></span><span>›</span></button>`).join('');
   const F=(openAdmin._fia||[]).map(r=>`<button class="meta" style="width:100%;text-align:left;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="openHistory('${r.uid}','${jsq(r.prenom||'')}')"><span>⚠️ <b>${esc(r.prenom||'?')}</b> <small style="color:var(--m)">· ${[r.absences?r.absences+' absence'+(r.absences>1?'s':'')+' signalée'+(r.absences>1?'s':''):'',r.dernieres?r.dernieres+' annulation'+(r.dernieres>1?'s':'')+' de dernière minute':''].filter(Boolean).join(' · ')} (30 j)</small></span><span>›</span></button>`).join('');
-  el.innerHTML=MB+F+R+PR+(L.length?L.map(([k,n,a,b])=>`<button class="meta" style="width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="${k==='unc'?"openAdmin._fil='unc';admTab('members');openAdmin._drawFil?.();openAdmin._draw?.()":`admTab('${k==='match'?'dem':k}')`}"><span><b style="color:#b45309">${n}</b> ${n>1?b:a}</span><span>›</span></button>`).join(''):((MB||R||F||PR)?'':'<div class="note">Rien à traiter pour l\'instant ✅</div>')); }
+  el.innerHTML=MB+F+R+PR+(L.length?L.map(([k,n,a,b])=>`<button class="meta" style="width:100%;text-align:left;background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:10px 12px;margin-bottom:6px;cursor:pointer" onclick="${k==='unc'?"openAdmin._fil='unc';admGo('members');openAdmin._drawFil?.();openAdmin._draw?.()":`admGo('${k==='match'?'dem':k}')`}"><span><b style="color:#b45309">${n}</b> ${n>1?b:a}</span><span>›</span></button>`).join(''):((MB||R||F||PR)?'':'<div class="note">Rien à traiter pour l\'instant ✅</div>')); }
 async function openAdmin(refresh){
   let A=$('#adm');
   if(A && A.style.display==='block' && !refresh){ closeSheet(); return; }
@@ -1964,11 +1984,11 @@ async function openAdmin(refresh){
   admTab(openAdmin._tab||'home');
   const {data:_all,error}=await sb.rpc('admin_list_users'); const data=(_all||[]).filter(u=>u.uid!==user.id); if(error){ $('#alist').innerHTML=`<div class="hint">${esc(errMsg(error))}</div>`; return; }
   await loadMailStats();
-  const FIL=[['all','Tous',u=>true],['city','📍 Par ville',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['pend','📄 Badge demandé',u=>u.verif_pending],['exp','⌛ À renouveler',u=>!!u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30)],
+  const FIL=[['all','Tous',u=>true],['drv','🚗 Conducteurs',u=>['driver','both'].includes(ROLES[u.uid])],['pax','🧍 Passagers',u=>['passenger','both'].includes(ROLES[u.uid])],['city','📍 Par ville',u=>true],['ver','✓ Vérifiés',u=>u.verified],['nover','⏳ Non vérifiés',u=>!u.verified],['pend','📄 Badge demandé',u=>u.verif_pending],['exp','⌛ À renouveler',u=>!!u.verified_until&&(!u.verified||daysTo(u.verified_until)<=30)],
     ['car','🚗 Véhicule',u=>!!(u.car_model||'').trim()],['pub','📍 Ont publié',u=>u.nb_trips>0],['up','🗓️ Trajet à venir',u=>u.nb_upcoming>0],
     ['look','🔎 Cherchent',u=>u.nb_alerts>0||u.nb_bookings>0],['card','🪪 Identité vérifiée (carte)',u=>u.stripe_ready],['new','🆕 Nouveaux (7 j)',u=>Date.now()-new Date(u.joined)<7*864e5],...SEEN_FIL,['tst','🌟 Testeurs',u=>!!tstat(u.uid)],['test','🧪 Comptes test',u=>isTest(u.uid)],['blk','🚫 Bloqués',u=>u.blocked]];
   FIL.forEach(x=>{ if(x[0]!=='test'){ const f=x[2]; x[2]=u=>!isTest(u.uid)&&f(u); } }); // comptes test : seulement dans « 🧪 Comptes test »
-  const FMAIN=['all','city','new','pend','unc'];
+  const FMAIN=['all','drv','pax','city','new','pend','unc'];
   const drawFil=()=>{ const fil=openAdmin._fil||'all', more=openAdmin._filMore||!FMAIN.includes(fil); const chip=([k,l,f])=>`<button class="chip ${k===fil?'on':''}" data-k="${k}">${l}${k==='city'?'':` <b>${(data||[]).filter(f).length}</b>`}</button>`;
     $('#afil').innerHTML=FMAIN.map(k=>chip(FIL.find(x=>x[0]===k))).join('')+`<button class="chip" data-more="1">${more?'Moins de filtres ▴':'Plus de filtres ▾'}</button>`+(more?FIL.filter(x=>!FMAIN.includes(x[0])&&(x[0]===fil||(data||[]).filter(x[2]).length)).map(chip).join(''):'');
     $('#afil').querySelectorAll('button').forEach(b=>b.onclick=()=>{ if(b.dataset.more){ openAdmin._filMore=!more; if(more&&!FMAIN.includes(fil)) openAdmin._fil='all'; } else openAdmin._fil=b.dataset.k; drawFil(); draw(); }); };
@@ -2027,12 +2047,19 @@ function drawAdminTrips(){ const el=$('#atrips'); if(!el) return; const d0=new D
   const dayLab=d=>{ const x=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}); return x.charAt(0).toUpperCase()+x.slice(1); };
   const days=()=>{ let h=''; const end=ATPER==='7'?+d0+8*864e5:0; const keys=[...new Set(one.map(t=>new Date(dep(t)).setHours(0,0,0,0)))];
     if(end&&ATPER!=='warn') for(let k=d2;k<end;k+=864e5){ const D=new Date(k); D.setHours(0,0,0,0); if(!keys.includes(+D)) keys.push(+D); }
-    keys.sort((a,b)=>a-b).forEach(k=>{ const L=one.filter(t=>new Date(dep(t)).setHours(0,0,0,0)===k); h+=L.length?band(dayLab(new Date(k)),L.length,L.map(line).join('')):`<div style="margin:10px 0 4px;padding:5px 12px;border-radius:10px;background:#f3f4f6;color:var(--m);font-size:13px"><b>📅 ${dayLab(new Date(k))}</b> · aucun trajet ponctuel</div>`; }); return h; };
+    const hasReg=k=>reg.some(l=>l.some(t=>new Date(dep(t)).setHours(0,0,0,0)===k));
+    const flush=G=>{ if(!G.length) return ''; const a=new Date(G[0]), b=new Date(G[G.length-1]), r=hasReg(G[0]);
+      const lab=G.length===1?dayLab(a):`Du ${a.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',...(a.getMonth()!==b.getMonth()?{month:'long'}:{})})} au ${b.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}`;
+      return r?`<button style="display:block;width:100%;text-align:left;margin:10px 0 4px;padding:8px 12px;border-radius:10px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font:inherit;font-size:14px;cursor:pointer" onclick="admJump('areg','aux jours')"><b>📅 ${lab}</b> : seulement des trajets réguliers 🔁 <b>›</b></button>`
+        :`<div style="margin:10px 0 4px;padding:6px 12px;border-radius:10px;background:#f3f4f6;color:var(--m);font-size:13px"><b>📅 ${lab}</b> : aucun trajet</div>`; };
+    let G=[]; keys.sort((a,b)=>a-b).forEach(k=>{ const L=one.filter(t=>new Date(dep(t)).setHours(0,0,0,0)===k);
+      if(!L.length){ if(G.length&&(k-G[G.length-1]>864e5*1.5||hasReg(k)!==hasReg(G[0]))){ h+=flush(G); G=[]; } G.push(k); return; }
+      h+=flush(G); G=[]; h+=band(dayLab(new Date(k)),L.length,L.map(line).join('')); }); h+=flush(G); return h; };
   const sec=(t,h,n)=>n?band(t,n,h):'';
   const top=(D.at||[]).length?`<details open style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0;color:#9a3412">⏳ Demandes en attente du conducteur <span class="tag">${D.at.length}</span></summary>${D.atHtml||''}</details>`:'';
   const resv=(D.av||[]).length?`<details style="margin:4px 0 8px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">✅ Réservations à venir <span class="tag">${D.av.length}</span></summary>${D.avHtml||''}</details>`:'';
   el.innerHTML=top+resv+`<div class="chips">${[['today','Aujourd\'hui'],['7','7 jours'],['all','Tout'],['warn','⚠️ À surveiller']].map(([k,l])=>`<button class="chip ${k===ATPER?'on':''}" onclick="ATPER='${k}';drawAdminTrips()">${l}</button>`).join('')}</div><div class="hint">${rows.length} trajet${rows.length>1?'s':''} · 🟠 demande en attente · ✅ passager réservé · 🚗 ? véhicule manquant</div>`
-    +(rows.length?sec('Aujourd\'hui · '+dayLab(new Date(d0)),A.map(line).join(''),A.length)+sec('Demain · '+dayLab(new Date(d1)),B.map(line).join(''),B.length)+days()+(reg.length?`<div style="margin:18px 0 6px;padding:9px 12px;border-radius:12px;background:#fff7ed;border-left:5px solid #f59e0b;display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🔁 Trajets réguliers</b><span class="tag">${reg.length}</span></div><div class="hint">Les jours et le nombre de dates sont indiqués sur chaque trajet.</div>`+reg.map(series).join(''):''):`<div class="hint">${ATPER==='warn'?'Rien à surveiller ✅':'Aucun trajet sur cette période.'}</div>`)
+    +(rows.length?sec('Aujourd\'hui · '+dayLab(new Date(d0)),A.map(line).join(''),A.length)+sec('Demain · '+dayLab(new Date(d1)),B.map(line).join(''),B.length)+days()+(reg.length?`<div id="areg" style="margin:18px 0 6px;padding:9px 12px;border-radius:12px;background:#fff7ed;border-left:5px solid #f59e0b;display:flex;justify-content:space-between;align-items:center;scroll-margin-top:8px"><b style="font-size:16px">🔁 Trajets réguliers</b><span class="tag">${reg.length}</span></div><div class="hint">Les jours et le nombre de dates sont indiqués sur chaque trajet.</div>`+reg.map(series).join(''):''):`<div class="hint">${ATPER==='warn'?'Rien à surveiller ✅':'Aucun trajet sur cette période.'}</div>`)
     +(()=>{ const T=ATALL.filter(t=>isTest(t.duid)&&dep(t)>=d0).sort((a,b)=>dep(a)-dep(b)); return T.length?`<details style="margin:18px 0 6px"><summary style="cursor:pointer;font-weight:700;padding:6px 0;color:#5b21b6">🧪 Trajets test <span class="tag">${T.length}</span></summary><div class="hint">Visibles seulement par les comptes test et toi. Ils ne préviennent jamais les vrais membres.</div>${T.map(t=>series([t])).join('')}</details>`:''; })(); }
 const SLOT={matin:'matin',midi:'midi',soir:'soir',tous:'toute la journée'};
 const SLOT_FB={matin:'le matin',midi:'le midi',soir:'le soir',tous:''};
@@ -2356,7 +2383,7 @@ async function loadDemand2(){ const el=$('#adem'); if(!el) return; const [{data,
   const t0=new Date().setHours(0,0,0,0), w0=Date.now()-7*864e5, NR={};
   rs.filter(x=>!x.resultats&&x.uid!==user.id&&new Date(x.le)>=w0).forEach(x=>{ const k=(x.de||'Partout')+'|'+(x.vers||'Partout'); const g=NR[k]=NR[k]||{de:x.de||'',vers:x.vers||'',n:0,last:x.le,today:0,u:{}}; g.n++; if(x.uid) g.u[x.uid]=x.prenom||''; if(new Date(x.le)>new Date(g.last)) g.last=x.le; if(new Date(x.le)>=t0) g.today=1; });
   Object.values(NR).forEach(g=>{ if((!g.vers&&Object.values(NR).some(h=>h!==g&&h.de===g.de&&h.vers))||(!g.de&&Object.values(NR).some(h=>h!==g&&h.vers===g.vers&&h.de))) delete NR[(g.de||'Partout')+'|'+(g.vers||'Partout')]; });
-  openAdmin._al=al; openAdmin._rs=rs; openAdmin._UT=UT; drawNoTrip(); sb.rpc('admin_match_pings').then(({data,error})=>{ if(!error){ openAdmin._mp=data||[]; drawNoTrip(); } });
+  openAdmin._al=al; openAdmin._rs=rs; openAdmin._UT=UT; drawNoTrip(); sb.rpc('admin_search_periods').then(({data,error})=>{ if(!error){ const P={}; (data||[]).forEach(x=>P[x.de+'|'+x.vers+'|'+new Date(x.at).getTime()]=x.p); openAdmin._sp=P; drawNoTrip(); } }); sb.rpc('admin_match_pings').then(({data,error})=>{ if(!error){ openAdmin._mp=data||[]; drawNoTrip(); } });
   const mt=al.map(x=>({x,m:alertMatches(x,UT,x.uid)})).filter(o=>o.m.length);
   const TP={}; al.filter(a=>a.de&&a.vers&&a.uid!==user.id&&!isTest(a.uid)).forEach(a=>{ const k=a.de+'|'+a.vers; (TP[k]=TP[k]||{de:a.de,vers:a.vers,u:new Set()}).u.add(a.uid); });
   const topP=Object.values(TP).map(x=>({...x,n:x.u.size})).sort((a,b)=>b.n-a.n||a.de.localeCompare(b.de));
@@ -2382,7 +2409,7 @@ function ntMsgFor(uid){ const U=(openAdmin._ntU||{})[uid]; if(!U) return ''; con
   const L=[`Salut ${p} 👋`,
     `J'ai vu ${dem}. Pas encore de conducteur pour l'instant, mais `+(al?`ton alerte est active : tu seras prévenu(e) dès qu'un trajet est publié.`:`crée une alerte : tu seras prévenu(e) dès qu'un trajet est publié 👉 https://covoit-andelys.fr/?go=alerte`)+(drv?` On a aussi prévenu les conducteurs qui font ${R.length>1?'l\'un de ces trajets':'ce trajet'}.`:'')];
   if(!day||!hour) L.push(!day&&!time?`Quels jours et à quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`:!day?`Quels jours en as-tu besoin ?${hour?'':' Et vers quelle heure ?'} Ça m'aide à trouver un conducteur.`:time?`Vers quelle heure exactement ? Ça m'aide à trouver un conducteur.`:`À quelle heure en as-tu besoin ? Ça m'aide à trouver un conducteur.`);
-  L.push(`🔁 Pour mettre toutes les chances de ton côté, partage ${R.length>1?'tes demandes':'ta demande'} dans tes groupes, à tes voisins, amis, collègues : Profil → 🔍 Mes alertes trajet → « 🔗 Partager »${al?'':' (une fois ton alerte créée)'}.`);
+  L.push(`🔁 Pour mettre toutes les chances de ton côté, partage ${R.length>1?'tes demandes':'ta demande'} dans tes groupes, à tes voisins, amis, collègues${al?' 👉 https://covoit-andelys.fr/?go=partager':' : Profil → 🔍 Mes alertes trajet → « 🔗 Partager », une fois ton alerte créée'}.`);
   if(PUSH_OK&&!PUSH.has(uid)) L.push(`🔔 Active les notifications pour être prévenu(e) tout de suite 👉 https://covoit-andelys.fr/?go=notifs`);
   L.push(`L'équipe Covoit' Andelys`); return L.join('\n\n'); }
 const srchList=m=>m.S?.length?`<details style="margin:2px 0 4px"><summary style="cursor:pointer;color:var(--g);font-size:13px;font-weight:700">Voir ${m.S.length>1?'ses '+m.S.length+' recherches':'sa recherche'}</summary>${srchRows(m)}</details>`:'';
@@ -2408,12 +2435,14 @@ function drawNoTrip(){ const el=$('#antr'); if(!el||!openAdmin._al) return; cons
     if(a.jour||a.jours?.length) m.day=1; if(a.heure||(a.creneau&&a.creneau!=='tous')) m.time=1; if(a.heure) m.hour=1;
     if(new Date(a.le)<new Date(m.first)) m.first=a.le; if(alertNear(a,UT,a.uid).length) g.near=1; g.last=Math.max(g.last,+new Date(a.le)); });
   const supAl=x=>x.uid&&(openAdmin._al||[]).some(a=>a.uid===x.uid&&peq(a.de,x.de)&&peq(a.vers,x.vers)&&new Date(a.le)>=new Date(x.le)-6e4);
-  (openAdmin._rs||[]).filter(x=>!x.resultats&&new Date(x.le)>=w0&&!isTest(x.uid)&&(!x.jour||x.jour>=today)&&!supAl(x)).forEach(x=>{
-    if(UT.some(t=>peq(x.de,t.from_place)&&peq(x.vers,t.to_place)&&t.seats-t.booked>0&&(!x.jour||ymdL(t.depart_at)===x.jour))) return;
+  const SP=openAdmin._sp||{}, effJ=x=>{ if(x.jour) return x.jour; const p=SP[x.de+'|'+x.vers+'|'+new Date(x.le).getTime()]; return p==='today'?ymdL(x.le):p==='tomorrow'?ymdL(+new Date(x.le)+864e5):''; },
+    per7=x=>SP[x.de+'|'+x.vers+'|'+new Date(x.le).getTime()]==='7', exp7=x=>per7(x)&&+new Date(x.le)+7*864e5<Date.now();
+  (openAdmin._rs||[]).filter(x=>!x.resultats&&new Date(x.le)>=w0&&!isTest(x.uid)&&(!effJ(x)||effJ(x)>=today)&&!exp7(x)&&!supAl(x)).forEach(x=>{ const ej=effJ(x);
+    if(UT.some(t=>peq(x.de,t.from_place)&&peq(x.vers,t.to_place)&&t.seats-t.booked>0&&(!ej||ymdL(t.depart_at)===ej))) return;
     const g=gk(x.de,x.vers); g.last=Math.max(g.last,+new Date(x.le));
     if(x.uid){ const m=mem(g,x.uid,x.prenom,x.le); m.n++; (m.S=m.S||[]).push(x); if(new Date(x.le)>new Date(m.last)) m.last=x.le; if(new Date(x.le)<new Date(m.first)) m.first=x.le;
-      if(x.jour){ addW(m,whenText(x.jour)); m.day=1; } if(!m.D) m.D={de:x.de,vers:x.vers,j:x.jour||'',js:[],h:'',c:'tous',n:1}; }
-    else { g.v++; } });
+      if(ej){ addW(m,whenText(ej)); m.day=1; } if(!m.D) m.D={de:x.de,vers:x.vers,j:ej||'',js:[],h:'',c:'tous',n:1}; }
+    else { g.v++; (g.VS=g.VS||[]).push({d:ej,p7:per7(x),le:x.le}); } });
   const MP=openAdmin._mp||[], drv=g=>{ const L=[],seen=new Set(); MP.filter(x=>x.k==='drv'&&x.de===g.de&&x.vers===g.vers&&!isTest(x.uid)).forEach(x=>{ if(!seen.has(x.uid)){ seen.add(x.uid); L.push(x); } }); return L; };
   const all=Object.values(G).map(g=>({...g,M:Object.values(g.m).map(m=>({...m,c:contactTxt(m.uid,m.first)})).sort((a,b)=>!!a.c-!!b.c)}));
   const LM=all.filter(g=>g.M.length).sort((a,b)=>(b.M.filter(m=>!m.c).length-a.M.filter(m=>!m.c).length)||(b.M.length*2+b.v)-(a.M.length*2+a.v)||b.last-a.last);
@@ -2423,19 +2452,33 @@ function drawNoTrip(){ const el=$('#antr'); if(!el||!openAdmin._al) return; cons
   openAdmin._ntU=U; openAdmin._nt={}; LM.forEach(g=>openAdmin._nt[g.k]=g);
   admCount('nt',LM.filter(g=>g.M.some(m=>!m.c)).length+(openAdmin._help||[]).filter(h=>h.ouvert).length);
   const pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
-  const mLine=m=>`<div style="border-top:1px dashed #e5e7eb;padding:7px 0${m.c?';opacity:.55':''}"><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${m.uid}','${jsq(m.p||'')}')"><b>${esc(m.p||'?')}</b></button>${flagTag(m.uid)}<small style="color:var(--m)"> · ${[m.al?'🔔 alerte':'',m.n?`🔎 ${pl(m.n,'recherche')}`:'',m.when.map(esc).join(', ')].filter(Boolean).join(' · ')}</small><br>${srchList(m)}`
-      +(m.c?`<small style="color:var(--g);font-weight:700">${m.c}</small> <button class="link" style="font-size:13px" onclick="ntWrite('${m.uid}')">réécrire</button>`
-         :`<button class="btn small sec" style="width:auto;margin:4px 0 0" onclick="ntWrite('${m.uid}')">💬 Lui écrire</button>${U[m.uid]?.routes.length>1?` <small style="color:var(--m)">(un seul message pour ses ${U[m.uid].routes.length} demandes)</small>`:''}`)+`</div>`;
+  const mLine=m=>`<div style="padding:5px 0${m.c?';opacity:.6':''}"><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${m.uid}','${jsq(m.p||'')}')"><b>${esc(m.p||'?')}</b></button>${flagTag(m.uid)}<small style="color:var(--m)"> · ${[m.al?'🔔 alerte':'',m.n?`🔎 ${pl(m.n,'recherche')}`:'',m.when.map(esc).join(', ')].filter(Boolean).join(' · ')}</small>`
+      +(m.c?` <small style="color:var(--g);font-weight:700">· ${m.c}</small> <button class="link" style="font-size:13px" onclick="ntWrite('${m.uid}')">réécrire</button>`
+         :` <button class="btn small sec" style="width:auto;margin:2px 0 0;padding:4px 10px" onclick="ntWrite('${m.uid}')">💬 Lui écrire</button>${U[m.uid]?.routes.length>1?` <small style="color:var(--m)">(un seul message pour ses ${U[m.uid].routes.length} demandes)</small>`:''}`)+`${srchList(m)}</div>`;
+  const vLab=v=>v.d?'pour '+new Date(v.d+'T12:00').toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'}):v.p7?'dans les 7 jours':'n\'importe quel jour';
+  const vLabs=VS=>[...new Set((VS||[]).slice().sort((a,b)=>(a.d||'9')<(b.d||'9')?-1:1).map(vLab))].slice(0,3).join(', ');
+  const vLine=g=>g.v?`<div style="padding:5px 0;color:var(--m);font-size:14px">👀 <b>${pl(g.v,'visiteur')}</b> non inscrit${g.v>1?'s':''} · ${vLabs(g.VS)}</div>`:'';
+  const ttl=t=>`<div style="margin:10px 0 2px;font-size:13px;font-weight:800;color:var(--t)">${t}</div>`;
   const drvLine=g=>{ if(!openAdmin._mp) return ''; const L=drv(g);
-    const why=x=>{ const r=x.tr; if(!r) return ''; const d=fdm(r.at); return r.meme?` : a fait ce trajet le ${d}`:` : a fait ${esc(r.de)} → ${esc(r.vers)} le ${d} (passe par là${r.km!=null?`, détour ${r.km} km`:''})`; };
-    return L.length?`<div style="margin-top:6px;font-size:13px;color:var(--g);font-weight:700">🚗 ${L.length} conducteur${L.length>1?'s':''} prévenu${L.length>1?'s':''} :</div>${L.map(x=>`<div style="font-size:13px;color:var(--m);margin:2px 0 0 4px">• <button class="link" style="font-size:inherit;padding:0;font-weight:700" onclick="openHistory('${x.uid}','${jsq(x.prenom||'')}')">${esc(x.prenom||'?')}</button> (prévenu(e) le ${fdm(x.at)})${why(x)}</div>`).join('')}`
-      :`<div style="margin-top:6px;font-size:13px;color:#b45309">🚗 Aucun conducteur prévenu (personne n'a encore fait ce trajet) : passe par un Post FB</div>`; };
-  const card=g=>`<div class="card" style="padding:12px 14px;margin:8px 0"><b style="font-size:16px">${esc(g.de)} → ${esc(g.vers)}</b>
-    <div class="hint" style="margin:2px 0 4px">${['👤 '+pl(g.M.length,'membre'),g.v?'👀 '+pl(g.v,'recherche')+' de visiteur'+(g.v>1?'s':''):''].filter(Boolean).join(' · ')} · dernière le ${fdm(g.last)}${g.near?' · ↪️ un trajet passe près':''}</div>
-    ${g.M.map(mLine).join('')}${drvLine(g)}
+    const why=x=>{ const r=x.tr; if(!r) return ''; const D=new Date(r.at), d=D.toLocaleDateString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit'})+' à '+hm(D).replace(':','h');
+      return `<br><span style="margin-left:10px">${r.meme?'a fait ce trajet':`a fait <b>${esc(r.de)} → ${esc(r.vers)}</b>`}, le ${d}${r.meme?'':` · passe par là${r.km!=null?`, détour ${r.km} km`:''}`}</span>${r.id?` <button class="link" style="font-size:12px" onclick="openTripFile('${r.id}')">📋 Voir le trajet</button>`:''}`; };
+    return ttl('🚗 Qui a été prévenu ?')+(L.length?L.map(x=>`<div style="font-size:13px;color:var(--m);margin:2px 0 4px">• <button class="link" style="font-size:inherit;padding:0;font-weight:700" onclick="openHistory('${x.uid}','${jsq(x.prenom||'')}')">${esc(x.prenom||'?')}</button>, le ${fdm(x.at)}${why(x)}</div>`).join('')
+      :`<div style="font-size:13px;color:#b45309">Aucun conducteur à prévenir</div>`); };
+  const todo=g=>g.M.some(m=>!m.c);
+  const card=g=>`<div class="card" style="padding:12px 14px;margin:8px 0"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><b style="font-size:16px">${esc(g.de)} → ${esc(g.vers)}</b>${todo(g)?'<span class="tag" style="background:#fef3c7;color:#92400e;flex:none">⏳ à contacter</span>':'<span class="tag t-ok" style="flex:none">✓ contactés</span>'}</div>
+    <div class="hint" style="margin:2px 0 0">dernière demande le ${fdm(g.last)}${g.near?' · ↪️ un trajet passe près':''}</div>
+    ${ttl('🙋 Qui cherche ?')}${g.M.map(mLine).join('')}${vLine(g)}${drvLine(g)}
     <button class="btn small sec" style="margin:8px 0 0" onclick="fbPostReq('${jsq(g.k)}')">📣 Post FB</button></div>`;
-  el.innerHTML=(LM.length?LM.map(card).join(''):'<div class="note">Aucun membre en attente de trajet ✅</div>')
-    +(LV.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">👀 Recherches de visiteurs non inscrits <span class="tag">${LV.length}</span></summary><div class="hint">On ne peut pas les prévenir : un Post FB est le seul moyen de les toucher.</div>${LV.map(g=>`<div class="meta"><span><b>${esc(g.de)} → ${esc(g.vers)}</b><br><small style="color:var(--m)">${pl(g.v,'recherche')} · dernière le ${fdm(g.last)}</small></span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="fbPostVis('${jsq(g.de)}','${jsq(g.vers)}')">📣</button></div>`).join('')}</details>`:'')
+  const LA=LM.filter(todo), LC=LM.filter(g=>!todo(g));
+  const cLine=g=>{ const n=drv(g).length; return `<details style="border-top:1px solid #e5e7eb"><summary style="cursor:pointer;padding:9px 2px;list-style:none"><b>${esc(g.de)} → ${esc(g.vers)}</b> <small style="color:var(--m)">· ${g.M.map(m=>esc((m.p||'?').split(' ')[0])).join(', ')}${g.v?' · 👀 '+g.v:''} · 🚗 ${n} prévenu${n>1?'s':''}</small> <small style="color:var(--g);font-weight:700">›</small></summary>${card(g)}</details>`; };
+  // visiteurs : aller et retour regroupés, triés par date
+  const used=new Set(), VG=[]; LV.forEach(g=>{ if(used.has(g)) return; used.add(g); const r=LV.find(h=>!used.has(h)&&h.de===g.vers&&h.vers===g.de);
+    if(r){ used.add(r); VG.push({de:g.de,vers:g.vers,ar:1,v:g.v+r.v,VS:[...(g.VS||[]),...(r.VS||[])],last:Math.max(g.last,r.last)}); } else VG.push({...g,VS:g.VS||[]}); });
+  const vmin=g=>(g.VS.filter(v=>v.d).map(v=>v.d).sort()[0])||'';
+  VG.sort((a,b)=>{ const A=vmin(a),B=vmin(b); if(A&&B) return A<B?-1:A>B?1:b.last-a.last; if(A||B) return A?-1:1; return b.last-a.last; });
+  el.innerHTML=`<div style="margin:4px 0 2px;font-weight:800">⏳ À contacter <span class="tag">${LA.length}</span></div>`+(LA.length?LA.map(card).join(''):'<div class="note">Rien à faire ✅ Tous les membres qui cherchent ont été contactés.</div>')
+    +(LC.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">✓ Déjà contactés <span class="tag">${LC.length}</span></summary><div class="hint">Touche un trajet pour voir le détail.</div>${LC.map(cLine).join('')}</details>`:'')
+    +(VG.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">👀 Recherches de visiteurs non inscrits <span class="tag">${VG.length}</span></summary><div class="hint">On ne peut pas les prévenir : un Post FB est le seul moyen de les toucher. Les plus proches en date en premier.</div>${VG.map(g=>`<div class="meta"><span><b>${esc(g.de)} ${g.ar?'⇄':'→'} ${esc(g.vers)}</b><br><small style="color:var(--m)">${pl(g.v,'recherche')} · ${vLabs(g.VS)} · dernière le ${fdm(g.last)}</small></span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="fbPostVis('${jsq(g.de)}','${jsq(g.vers)}')">📣</button></div>`).join('')}</details>`:'')
     +(V.length?`<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;padding:6px 0">⚠️ Alertes trop vagues <span class="tag">${V.length}</span></summary>${V.map(a=>`<div class="meta"><span><button class="link" style="font-size:inherit;padding:0;color:var(--t)" onclick="openHistory('${a.uid}','${jsq(a.prenom||'')}')"><b>${esc(a.prenom||'?')}</b></button> · ${esc(a.de||'Partout')} → ${esc(a.vers||'Partout')}</span><button class="btn small sec" style="width:auto;flex:none;margin:0" onclick="ntVague('${a.uid}','${jsq(a.prenom||'')}','${jsq(a.de||'')}','${jsq(a.vers||'')}')">💬 Préciser</button></div>`).join('')}</details>`:''); }
 function selFiltered(){ const rows=openAdmin._rows?openAdmin._rows():[]; rows.forEach(u=>{ if(u.email && !u.blocked) mailSel.add(u.email); });
   toast(`${rows.length} membre${rows.length>1?'s':''} sélectionné${rows.length>1?'s':''} pour l'e-mail ✉️`); openAdmin._draw?.(); if(typeof drawMail==='function') drawMail(); document.getElementById('amail')?.scrollIntoView({behavior:'smooth'}); }
@@ -2514,7 +2557,7 @@ let ROLES={}; const ROLEI={passenger:'🧍',driver:'🚗',both:'🧍🚗'}, ROLE
 const oddMsg = n => `Bonjour et bienvenue sur Covoit' Andelys 👋\n\nPetite chose : ton prénom apparaît sous la forme « ${n||''} », sûrement une erreur de saisie 🙂\n\nC'est ce nom que les autres membres voient sur tes trajets et tes réservations. Avec ton vrai prénom, ils te reconnaissent plus facilement et se sentent en confiance.\n\n👉 Réponds-moi simplement ici avec ton prénom, et je le corrige pour toi.\n\nMerci et à bientôt sur la route 🚗\nL'équipe Covoit' Andelys`;
 function nameOdd(n){ const k=norm(n); if(!k) return true; if(k.length<2||/\d/.test(n)||/^(test|toto|aa+|xx+|azerty|qsd+)$/.test(k)) return true;
   return Object.keys(PLACES).some(p=>norm(p.replace(/\s*\(.*\)$/,''))===k); }
-async function loadRoles(){ try{ const {data}=await sb.rpc('admin_member_roles'); ROLES=data||{}; }catch(_){} }
+async function loadRoles(){ try{ const {data}=await sb.rpc('admin_member_roles'); ROLES=data||{}; openAdmin._drawFil?.(); if(['drv','pax'].includes(openAdmin._fil)) openAdmin._draw?.(); }catch(_){} }
 let APPI={}; const appTxt=uid=>{ const a=APPI[uid]; if(!a) return ''; return a.i?' · 📲 installée':(a.ios?' · <span style="color:#b45309">📱 iPhone non installé</span>':' · 🌐 navigateur'); };
 const pushTxt=uid=>(!PUSH_OK?'':PUSH.has(uid)?' · 🔔':' · <span title="Notifications désactivées">🔕</span>')+appTxt(uid);
 async function loadSeen(){ loadRoles(); const [r1,r2,r3,r4]=await Promise.all([sb.rpc('admin_last_seen'),sb.rpc('admin_push_users'),sb.rpc('admin_unconfirmed'),sb.rpc('admin_app_info')]); if(r4&&!r4.error) APPI=r4.data||{}; if(!r1.error) SEEN=r1.data||{}; if(!r2.error){ PUSH=new Set(r2.data||[]); PUSH_OK=true; } if(!r3.error) UNCONF=new Set(r3.data||[]);
@@ -3031,7 +3074,7 @@ function linkify(t){ let kp=''; t=String(t??'').replace(/👉\s*Oui, je (la|les)
   const g=own&&(/[?&]go=([a-z]+)/i.exec(href)||[])[1], lab=g?(g==='garder'&&kp?'👍 Oui, je '+kp+' garde':LINK_LABEL[g]):/facebook\.com/i.test(href)?'👍 Notre page Facebook':own&&/[?&]t=/.test(href)?'🚗 Voir le trajet':own&&/[?&]p=1/.test(href)?'🙋 Voir la demande':own&&!/[?&](de|vers|h)=/.test(href)?'📱 Ouvrir l\'appli':'';
   if(lab) return `<a href="${href}" class="lkb" ${own?'':'target="_blank" rel="noopener"'}>${lab}</a>${tail}`;
   return `<a href="${href}" ${own?'':'target="_blank" rel="noopener"'} style="color:inherit;text-decoration:underline;word-break:break-all">${u}</a>${tail}`; }); }
-const LINK_LABEL={garder:'👍 Oui, je la garde',badge:'🪪 Mon badge',paiement:'💶 Choisir mon paiement',installer:'📲 Installer l\'appli',mestrajets:'🚗 Mes trajets',notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes',testeur:'🌟 Répondre à l\'invitation'};
+const LINK_LABEL={garder:'👍 Oui, je la garde',badge:'🪪 Mon badge',paiement:'💶 Choisir mon paiement',installer:'📲 Installer l\'appli',mestrajets:'🚗 Mes trajets',notifs:'🔔 Activer',alerte:'🔎 Créer une alerte',proposer:'🚗 Publier un trajet',vehicule:'🚙 Mon véhicule',inviter:'📣 Inviter un ami',bug:'🐞 Signaler un bug',chercher:'🔎 Chercher un trajet',demandes:'📋 Voir les demandes',testeur:'🌟 Répondre à l\'invitation',partager:'📤 Partager ma demande'};
 async function _admCopy(id){ const m=(window._admMsgs||[]).find(x=>x.id===id); if(!m) return; try{ await navigator.clipboard.writeText(await shortenAll(m.body)); toast('Texte copié 📋'); }catch(e){ toast('Copie impossible : appui long sur le texte'); } }
 const QRE=/^↩️ « ([^\n]*) »\n/;
 const msgHtml=b=>{ const q=QRE.exec(b||''); return q?`<div class="qbox" onclick="chatJump(this)" data-q="${esc(q[1])}" style="cursor:pointer;background:rgba(0,0,0,.06);border-left:3px solid var(--g);border-radius:8px;padding:4px 8px;margin:2px 0 6px;font-size:13px;color:var(--m);white-space:normal">↩️ ${esc(q[1])}</div>${linkify(b.slice(q[0].length))}`:linkify(b); };
@@ -3382,7 +3425,7 @@ async function openHistory(uid,name){ openHistory._T2=null; openHistory._pend=[]
       u?.blocked?'<b style="color:#b91c1c">🚫 bloqué</b>':'', isTest(uid)?'🧪 compte test':''].filter(Boolean);
     el.innerHTML=`<div style="margin:0 0 6px">${P.map(x=>pill(x)).join('')}${flagTag(uid)}</div>`;
     openHistory._I=I; drawSrch(I);
-    if(I.badge_pending) addTodo(`🪪 Demande de badge ${I.badge_pending==='passenger'?'passager':'conducteur'} à examiner <button class="btn small" style="width:auto;margin:4px 0 0" onclick="closeSheet();admTab('badges');setTimeout(()=>document.getElementById('vr-${uid}')?.scrollIntoView({block:'center'}),700)">🪪 Examiner</button>`); });
+    if(I.badge_pending) addTodo(`🪪 Demande de badge ${I.badge_pending==='passenger'?'passager':'conducteur'} à examiner <button class="btn small" style="width:auto;margin:4px 0 0" onclick="admGoFiche('${uid}','${jsq(name||'')}','badges',()=>document.getElementById('vr-${uid}')?.scrollIntoView({block:'center'}))">🪪 Examiner</button>`); });
   sb.rpc('admin_notif_log',{target:uid,n:5}).then(({data:M})=>{ const el=$('#hmsg'); if(!el) return;
     el.innerHTML=(M||[]).length?M.map(m=>`<div class="meta" style="display:block"><small style="color:var(--m)">${fdt(m.at)} · ${m.by_mail?'✉️ e-mail + 🔔':'🔔 notification'}</small><br>${esc(m.subject||'')}</div>`).join(''):'<div class="hint">Aucun message automatique envoyé depuis la mise en place du journal.</div>'; });
   Promise.all([sb.rpc('admin_member_activity',{target:uid}),upTrips()]).then(([{data:A,error:E},UT])=>{ const el=$('#hact'); if(!el) return;
